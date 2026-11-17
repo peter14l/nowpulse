@@ -78,6 +78,7 @@ fun visualFor(id: ModuleId): ModuleVisual {
 fun NowPulseCard(
     modifier: Modifier = Modifier,
     surface: Color = LocalNowPulsePalette.current.surface1,
+    border: androidx.compose.foundation.BorderStroke? = null,
     contentPadding: androidx.compose.foundation.layout.PaddingValues =
         androidx.compose.foundation.layout.PaddingValues(20.dp),
     content: @Composable BoxScope.() -> Unit,
@@ -87,19 +88,23 @@ fun NowPulseCard(
         modifier = modifier.clip(RoundedCornerShape(NpRadius.card)),
         shape = RoundedCornerShape(NpRadius.card),
         color = surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, palette.hairline),
+        border = border ?: androidx.compose.foundation.BorderStroke(1.dp, palette.hairline),
     ) {
         Box(modifier = Modifier.padding(contentPadding), content = content)
     }
 }
 
-/** One UI pill switch (52x30 track, spring-animated white thumb). */
+/** One UI pill switch (52x30 track, spring-animated white thumb with haptics). */
 @Composable
 fun PillSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val palette = LocalNowPulsePalette.current
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     Switch(
         checked = checked,
-        onCheckedChange = onCheckedChange,
+        onCheckedChange = {
+            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+            onCheckedChange(it)
+        },
         enabled = enabled,
         modifier = modifier,
         colors = SwitchDefaults.colors(
