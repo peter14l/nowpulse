@@ -1,0 +1,393 @@
+package com.nowpulse.app.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Play
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.nowpulse.app.NowPulseConst
+import com.nowpulse.app.data.prefs.Prefs
+import com.nowpulse.app.module.ModuleId
+import com.nowpulse.app.module.ModuleUiState
+import com.nowpulse.app.module.NowColors
+import com.nowpulse.app.ui.NowPulseViewModel
+import com.nowpulse.app.ui.components.GhostPillButton
+import com.nowpulse.app.ui.components.NowPulseCard
+import com.nowpulse.app.ui.components.PillSwitch
+import com.nowpulse.app.ui.components.PrimaryPillButton
+import com.nowpulse.app.ui.components.SegmentedBar
+import com.nowpulse.app.ui.components.SettingToggleRow
+import com.nowpulse.app.ui.components.visualFor
+import com.nowpulse.app.ui.theme.LocalNowPulsePalette
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ModuleDetailSheet(module: ModuleId, vm: NowPulseViewModel, onDismiss: () -> Unit) {
+    val palette = LocalNowPulsePalette.current
+    val prefs by vm.prefs.collectAsState()
+    val states by vm.states.collectAsState()
+    val state = states[module]
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    LaunchedEffect(Unit) { sheetState.show() }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = palette.surface1,
+        dragHandle = {
+            Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(width = 40.dp, height = 4.dp).clip(RoundedCornerShape(50)).background(palette.outline))
+            }
+        },
+    ) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Header(module = module, enabled = vm.isEnabled(prefs, module), onToggle = { vm.setModuleEnabled(module, it) })
+            LivePreview(state = state, module = module)
+
+            when (module) {
+                ModuleId.CHARGING -> ChargingConfig(prefs, vm)
+                ModuleId.GITHUB -> GithubConfig(prefs, vm)
+                ModuleId.SOT -> SotConfig(prefs, vm)
+                ModuleId.POMODORO -> PomodoroConfig(prefs, vm, state)
+                ModuleId.BLUETOOTH -> BluetoothConfig(prefs, vm)
+                ModuleId.STEPS -> StepsConfig(prefs, vm)
+                ModuleId.TEST -> Unit
+            }
+
+            PrimaryPillButton(text = "Done", modifier = Modifier.fillMaxWidth(), onClick = onDismiss)
+        }
+    }
+}
+
+@Composable
+private fun Header(module: ModuleId, enabled: Boolean, onToggle: (Boolean) -> Unit) {
+    val palette = LocalNowPulsePalette.current
+    val visual = visualFor(module)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(44.dp).clip(CircleShape).background(visual.accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+            Icon(visual.icon, contentDescription = null, tint = visual.accent, modifier = Modifier.size(24.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(visual.label, style = MaterialTheme.typography.titleLarge, color = palette.textPrimary, fontWeight = FontWeight.W700)
+            Text("Live module configuration", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
+        }
+        PillSwitch(checked = enabled, onCheckedChange = onToggle)
+    }
+}
+
+@Composable
+private fun LivePreview(state: ModuleUiState?, module: ModuleId) {
+    val palette = LocalNowPulsePalette.current
+    val visual = visualFor(module)
+    val accent = state?.accent?.let { Color(it.toInt()) } ?: visual.accent
+    NowPulseCard(modifier = Modifier.fillMaxWidth(), surface = palette.surface2) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("LIVE PREVIEW", style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = palette.textTertiary)
+                Text(state?.chipText ?: "Idle", style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = accent, fontWeight = FontWeight.W700)
+            }
+            SegmentedBar(
+                segments = state?.segments?.ifEmpty { null } ?: listOf(com.nowpulse.app.module.NowBarSegment(100, accent.toArgbLong())),
+                percent = state?.percent ?: 0,
+                points = state?.points ?: emptyList(),
+                modifier = Modifier.fillMaxWidth(),
+                height = 10.dp,
+            )
+            if (state != null && state.metrics.isNotEmpty()) {
+                state.metrics.take(4).chunked(2).forEach { rowItems ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        rowItems.forEach { m ->
+                            androidx.compose.material3.Surface(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(14.dp),
+                                color = palette.surface1,
+                            ) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Text(m.label.uppercase(), style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = palette.textTertiary)
+                                    Text(m.value, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = palette.textPrimary, fontWeight = FontWeight.W600, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                        if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+            state?.alert?.let {
+                Surface(shape = RoundedCornerShape(12.dp), color = palette.red.copy(alpha = 0.14f), modifier = Modifier.fillMaxWidth()) {
+                    Text(it, color = palette.red, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChargingConfig(prefs: Prefs, vm: NowPulseViewModel) {
+    ConfigGroup("Charging Parameters") {
+        LabeledSlider(
+            label = "Target Charge Limit",
+            valueText = "${prefs.chargingTargetLimit}%",
+            value = prefs.chargingTargetLimit.toFloat(),
+            range = 50f..100f,
+            onValue = { vm.run { vm.container.modulePreferences.setChargingTargetLimit(it.toInt()) } },
+        )
+        LabeledSlider(
+            label = "Thermal Protection Ceiling",
+            valueText = "${prefs.chargingTempLimit}°C",
+            value = prefs.chargingTempLimit.toFloat(),
+            range = 35f..55f,
+            onValue = { vm.run { vm.container.modulePreferences.setChargingTempLimit(it.toInt()) } },
+        )
+        SettingToggleRow(
+            "Charge Limit Chime & Haptic",
+            "Prompt when reaching the cap",
+            prefs.chargingAlertChime,
+            { vm.run { vm.container.modulePreferences.setChargingAlertChime(it) } },
+        )
+        SettingToggleRow(
+            "Auto-Start on Plug",
+            "Engage regulator on power connect",
+            prefs.chargingAutoStart,
+            { vm.run { vm.container.modulePreferences.setChargingAutoStart(it) } },
+        )
+        SettingToggleRow(
+            "Current Unit Auto-Calibration",
+            "Auto switch between µA and mA",
+            prefs.chargingUnitAuto,
+            { vm.run { vm.container.modulePreferences.setChargingUnitAuto(it) } },
+        )
+    }
+}
+
+@Composable
+private fun SotConfig(prefs: Prefs, vm: NowPulseViewModel) {
+    ConfigGroup("Screen-Time Budget") {
+        LabeledSlider(
+            label = "Daily Screen-Time Budget",
+            valueText = "${prefs.sotBudgetMinutes / 60}h ${prefs.sotBudgetMinutes % 60}m",
+            value = prefs.sotBudgetMinutes.toFloat(),
+            range = 30f..720f,
+            onValue = { vm.run { vm.container.modulePreferences.setSotBudget((it / 15f).toInt() * 15) } },
+        )
+    }
+}
+
+@Composable
+private fun StepsConfig(prefs: Prefs, vm: NowPulseViewModel) {
+    ConfigGroup("Step Goal") {
+        LabeledSlider(
+            label = "Daily Step Target",
+            valueText = "${prefs.stepsGoal}",
+            value = prefs.stepsGoal.toFloat(),
+            range = 2000f..30000f,
+            onValue = { vm.run { vm.container.modulePreferences.setStepsGoal((it / 500f).toInt() * 500) } },
+        )
+    }
+}
+
+@Composable
+private fun BluetoothConfig(prefs: Prefs, vm: NowPulseViewModel) {
+    ConfigGroup("Range Alert") {
+        LabeledSlider(
+            label = "Out-of-Range RSSI Threshold",
+            valueText = "${prefs.bluetoothAlertRssi} dBm",
+            value = prefs.bluetoothAlertRssi.toFloat(),
+            range = -100f..-40f,
+            onValue = { vm.run { vm.container.modulePreferences.setBluetoothAlertRssi(it.toInt()) } },
+        )
+    }
+}
+
+@Composable
+private fun PomodoroConfig(prefs: Prefs, vm: NowPulseViewModel, state: ModuleUiState?) {
+    var task by remember { mutableStateOf(prefs.pomodoroTaskLabel) }
+    ConfigGroup("Focus Cycle") {
+        LabeledSlider("Focus", "${prefs.pomodoroFocusMin} min", prefs.pomodoroFocusMin.toFloat(), 1f..90f) {
+            vm.run { vm.container.modulePreferences.setPomodoroFocus(it.toInt()) }
+        }
+        LabeledSlider("Short Break", "${prefs.pomodoroShortMin} min", prefs.pomodoroShortMin.toFloat(), 1f..30f) {
+            vm.run { vm.container.modulePreferences.setPomodoroShort(it.toInt()) }
+        }
+        LabeledSlider("Long Break", "${prefs.pomodoroLongMin} min", prefs.pomodoroLongMin.toFloat(), 1f..60f) {
+            vm.run { vm.container.modulePreferences.setPomodoroLong(it.toInt()) }
+        }
+        LabeledSlider("Sessions per Set", "${prefs.pomodoroSessionsPerSet}", prefs.pomodoroSessionsPerSet.toFloat(), 1f..8f) {
+            vm.run { vm.container.modulePreferences.setPomodoroSessions(it.toInt()) }
+        }
+        OutlinedTextField(
+            value = task,
+            onValueChange = { task = it; vm.run { vm.container.modulePreferences.setPomodoroTask(it) } },
+            label = { Text("Task label") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PrimaryPillButton(
+                text = if (state?.active == true) "Running" else "Start",
+                modifier = Modifier.weight(1f),
+                onClick = { vm.pomodoro(NowPulseConst.BTN_RESUME); vm.startService() },
+                icon = Icons.Filled.Play,
+            )
+            GhostPillButton("Pause", Modifier.weight(1f), onClick = { vm.pomodoro(NowPulseConst.BTN_PAUSE) })
+            GhostPillButton("Skip", Modifier.weight(1f), onClick = { vm.pomodoro(NowPulseConst.BTN_SKIP) })
+        }
+    }
+}
+
+@Composable
+private fun GithubConfig(prefs: Prefs, vm: NowPulseViewModel) {
+    val palette = LocalNowPulsePalette.current
+    val repos by vm.repos.collectAsState(initial = emptyList())
+    var token by remember { mutableStateOf(vm.container.secretsStore.githubToken) }
+    var repoInput by remember { mutableStateOf("") }
+
+    ConfigGroup("Watch Configuration") {
+        Text("PERSONAL ACCESS TOKEN", style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = palette.textTertiary)
+        OutlinedTextField(
+            value = token,
+            onValueChange = { token = it },
+            label = { Text(if (token.isBlank()) "ghp_…" else "Saved token") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        GhostPillButton(
+            text = "Save Token",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = { vm.saveGithubToken(token.trim()); vm.refreshGithub() },
+            icon = Icons.Filled.Check,
+        )
+
+        Text("POLLING FREQUENCY", style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = palette.textTertiary)
+        ChoiceRow(
+            options = listOf("15s" to prefs.githubPollActiveSec, "30s" to 30, "60s" to 60),
+            selected = prefs.githubPollActiveSec,
+            onSelect = { vm.run { vm.container.modulePreferences.setGithubPollActive(it) } },
+        )
+
+        Text("WATCHED REPOSITORIES", style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = palette.textTertiary)
+        OutlinedTextField(
+            value = repoInput,
+            onValueChange = { repoInput = it },
+            label = { Text("owner/repo") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        GhostPillButton(
+            text = "Add Repository",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = { if (repoInput.isNotBlank()) { vm.addRepo(repoInput, ""); repoInput = "" } },
+            icon = Icons.Filled.Add,
+        )
+        repos.forEach { repo ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(palette.surface2).padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(repo.fullName, style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary, modifier = Modifier.weight(1f))
+                Icon(
+                    Icons.Filled.Close,
+                    contentDescription = "Remove",
+                    tint = palette.textTertiary,
+                    modifier = Modifier.size(20.dp).clickable { vm.removeRepo(repo.fullName) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChoiceRow(options: List<Pair<String, Int>>, selected: Int, onSelect: (Int) -> Unit) {
+    val palette = LocalNowPulsePalette.current
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(palette.surface2).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        options.forEach { (label, value) ->
+            val active = value == selected
+            Surface(
+                onClick = { onSelect(value) },
+                modifier = Modifier.weight(1f).clip(RoundedCornerShape(50)),
+                color = if (active) palette.primary else Color.Transparent,
+            ) {
+                Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                    Text(label, color = if (active) palette.onPrimary else palette.textSecondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.W700)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConfigGroup(title: String, content: @Composable () -> Unit) {
+    val palette = LocalNowPulsePalette.current
+    NowPulseCard(modifier = Modifier.fillMaxWidth(), surface = palette.surface2) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = palette.textPrimary, fontWeight = FontWeight.W700)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun LabeledSlider(
+    label: String,
+    valueText: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onValue: (Float) -> Unit,
+) {
+    val palette = LocalNowPulsePalette.current
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary, fontWeight = FontWeight.W600)
+            Surface(shape = RoundedCornerShape(50), color = palette.primary.copy(alpha = 0.16f)) {
+                Text(valueText, style = MaterialTheme.typography.labelMedium, color = palette.primary, fontWeight = FontWeight.W700, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+            }
+        }
+        Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onValue, valueRange = range)
+    }
+}
+
+private fun Color.toArgbLong(): Long = android.graphics.Color.argb(
+    (alpha * 255).toInt(), (red * 255).toInt(), (green * 255).toInt(), (blue * 255).toInt()
+).toLong() and 0xFFFFFFFFL

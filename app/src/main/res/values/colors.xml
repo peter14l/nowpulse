@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AMOLED canvas -->
+    <color name="np_canvas">#FF000000</color>
+    <color name="np_surface_1">#FF0B0F14</color>
+    <color name="np_surface_2">#FF121822</color>
+    <color name="np_surface_3">#FF18202C</color>
+
+    <!-- One UI signature accents -->
+    <color name="np_primary">#FF0381FE</color>
+    <color name="np_on_primary">#FFFFFFFF</color>
+    <color name="np_cyan">#FF00E5FF</color>
+    <color name="np_emerald">#FF00E475</color>
+    <color name="np_amber">#FFFF9F0A</color>
+    <color name="np_amber_deep">#FFFF9100</color>
+    <color name="np_violet">#FF9D4EDD</color>
+    <color name="np_red">#FFFF453A</color>
+    <color name="np_green">#FF30D158</color>
+</resources>
