@@ -19,6 +19,7 @@ enum class ModuleId(val key: String, val notifId: Int) {
     POMODORO("pomodoro", 1004),
     BLUETOOTH("bluetooth", 1005),
     STEPS("steps", 1006),
+    BRIDGE("bridge", 1007),
     TEST("test", 1099);
 
     companion object {
@@ -64,6 +65,8 @@ data class ModuleUiState(
     val ongoing: Boolean = true,
     val promoted: Boolean = true,
     val indeterminate: Boolean = false,
+    val hideSensitive: Boolean = false,
+    val publicSubtitle: String? = null,
     val updatedAt: Long = System.currentTimeMillis(),
 )
 

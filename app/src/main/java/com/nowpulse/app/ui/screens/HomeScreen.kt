@@ -59,6 +59,7 @@ private val MODULE_ORDER = listOf(
     ModuleId.POMODORO,
     ModuleId.BLUETOOTH,
     ModuleId.STEPS,
+    ModuleId.BRIDGE,
 )
 
 @Composable

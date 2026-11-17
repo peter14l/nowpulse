@@ -8,6 +8,7 @@ import com.nowpulse.app.data.prefs.ModulePreferences
 import com.nowpulse.app.data.prefs.Prefs
 import com.nowpulse.app.data.prefs.SecretsStore
 import com.nowpulse.app.module.BluetoothModuleEngine
+import com.nowpulse.app.module.BridgeModuleEngine
 import com.nowpulse.app.module.ChargingModuleEngine
 import com.nowpulse.app.module.GithubModuleEngine
 import com.nowpulse.app.module.ModuleContext
@@ -62,6 +63,7 @@ class AppContainer private constructor(context: Context) {
         ModuleId.POMODORO to PomodoroModuleEngine(ctx),
         ModuleId.BLUETOOTH to BluetoothModuleEngine(ctx),
         ModuleId.STEPS to StepsModuleEngine(ctx),
+        ModuleId.BRIDGE to BridgeModuleEngine(ctx),
     )
 
     private val _states = MutableStateFlow<Map<ModuleId, ModuleUiState>>(emptyMap())
@@ -107,6 +109,7 @@ class AppContainer private constructor(context: Context) {
             if (next.pomodoroEnabled && !prev.pomodoroEnabled) add(ModuleId.POMODORO)
             if (next.bluetoothEnabled && !prev.bluetoothEnabled) add(ModuleId.BLUETOOTH)
             if (next.stepsEnabled && !prev.stepsEnabled) add(ModuleId.STEPS)
+            if (next.bridgeEnabled && !prev.bridgeEnabled) add(ModuleId.BRIDGE)
         }
         if (toClear.isNotEmpty()) _dismissed.update { it - toClear.toSet() }
     }
@@ -118,6 +121,7 @@ class AppContainer private constructor(context: Context) {
         setRunning(ModuleId.POMODORO, p.pomodoroEnabled)
         setRunning(ModuleId.BLUETOOTH, p.bluetoothEnabled)
         setRunning(ModuleId.STEPS, p.stepsEnabled)
+        setRunning(ModuleId.BRIDGE, p.bridgeEnabled)
         refreshServiceNotification()
     }
 

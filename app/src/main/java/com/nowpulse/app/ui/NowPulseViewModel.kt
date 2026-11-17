@@ -71,6 +71,7 @@ class NowPulseViewModel(app: Application) : AndroidViewModel(app) {
                 ModuleId.POMODORO -> p.setPomodoroEnabled(enabled)
                 ModuleId.BLUETOOTH -> p.setBluetoothEnabled(enabled)
                 ModuleId.STEPS -> p.setStepsEnabled(enabled)
+                ModuleId.BRIDGE -> p.setBridgeEnabled(enabled)
                 ModuleId.TEST -> Unit
             }
             if (enabled) container.clearDismissed(module)
@@ -85,6 +86,7 @@ class NowPulseViewModel(app: Application) : AndroidViewModel(app) {
         ModuleId.POMODORO -> prefs.pomodoroEnabled
         ModuleId.BLUETOOTH -> prefs.bluetoothEnabled
         ModuleId.STEPS -> prefs.stepsEnabled
+        ModuleId.BRIDGE -> prefs.bridgeEnabled
         ModuleId.TEST -> false
     }
 

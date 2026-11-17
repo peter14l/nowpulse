@@ -43,6 +43,10 @@ data class Prefs(
     // Steps
     val stepsEnabled: Boolean = false,
     val stepsGoal: Int = 10000,
+    // Notification Bridge
+    val bridgeEnabled: Boolean = false,
+    val bridgeHideSensitive: Boolean = true,
+    val bridgeWhitelistedPackages: String = "",
     // Misc
     val verboseLogging: Boolean = false,
 )
@@ -77,6 +81,10 @@ class ModulePreferences(private val context: Context) {
         val STEPS_ENABLED = booleanPreferencesKey("steps_enabled")
         val STEPS_GOAL = intPreferencesKey("steps_goal")
 
+        val BRIDGE_ENABLED = booleanPreferencesKey("bridge_enabled")
+        val BRIDGE_HIDE_SENSITIVE = booleanPreferencesKey("bridge_hide_sensitive")
+        val BRIDGE_PACKAGES = stringPreferencesKey("bridge_packages")
+
         val VERBOSE = booleanPreferencesKey("verbose_logging")
     }
 
@@ -104,6 +112,9 @@ class ModulePreferences(private val context: Context) {
             bluetoothAlertRssi = p[K.BT_RSSI] ?: def.bluetoothAlertRssi,
             stepsEnabled = p[K.STEPS_ENABLED] ?: def.stepsEnabled,
             stepsGoal = p[K.STEPS_GOAL] ?: def.stepsGoal,
+            bridgeEnabled = p[K.BRIDGE_ENABLED] ?: def.bridgeEnabled,
+            bridgeHideSensitive = p[K.BRIDGE_HIDE_SENSITIVE] ?: def.bridgeHideSensitive,
+            bridgeWhitelistedPackages = p[K.BRIDGE_PACKAGES] ?: def.bridgeWhitelistedPackages,
             verboseLogging = p[K.VERBOSE] ?: def.verboseLogging,
         )
     }
@@ -136,6 +147,12 @@ class ModulePreferences(private val context: Context) {
 
     suspend fun setStepsEnabled(v: Boolean) = editBool(K.STEPS_ENABLED, v)
     suspend fun setStepsGoal(v: Int) = editInt(K.STEPS_GOAL, v.coerceIn(1000, 100000))
+
+    suspend fun setBridgeEnabled(v: Boolean) = editBool(K.BRIDGE_ENABLED, v)
+    suspend fun setBridgeHideSensitive(v: Boolean) = editBool(K.BRIDGE_HIDE_SENSITIVE, v)
+    suspend fun setBridgeWhitelistedPackages(v: String) {
+        context.dataStore.edit { it[K.BRIDGE_PACKAGES] = v.take(500) }
+    }
 
     suspend fun setVerboseLogging(v: Boolean) = editBool(K.VERBOSE, v)
 

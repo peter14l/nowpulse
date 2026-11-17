@@ -45,6 +45,7 @@ class NowBarNotifier(private val context: Context) {
             moduleChannel(ModuleId.POMODORO, R.string.channel_pomodoro_name, R.string.channel_pomodoro_desc),
             moduleChannel(ModuleId.BLUETOOTH, R.string.channel_bluetooth_name, R.string.channel_bluetooth_desc),
             moduleChannel(ModuleId.STEPS, R.string.channel_steps_name, R.string.channel_steps_desc),
+            moduleChannel(ModuleId.BRIDGE, R.string.channel_bridge_name, R.string.channel_bridge_desc),
             channel(NowPulseConst.channelTest, R.string.channel_test_name, R.string.channel_test_desc, NotificationManager.IMPORTANCE_DEFAULT),
         )
         channels.forEach { manager.createNotificationChannel(it) }
@@ -94,6 +95,7 @@ class NowBarNotifier(private val context: Context) {
             ModuleId.SOT -> NotificationCompat.CATEGORY_STATUS
             ModuleId.BLUETOOTH -> NotificationCompat.CATEGORY_STATUS
             ModuleId.GITHUB -> NotificationCompat.CATEGORY_EVENT
+            ModuleId.BRIDGE -> NotificationCompat.CATEGORY_EVENT
             ModuleId.TEST -> NotificationCompat.CATEGORY_STATUS
         }
 
@@ -107,6 +109,21 @@ class NowBarNotifier(private val context: Context) {
             .setContentText(subtitleOf(state))
             .setSubText(subTextOf(state))
             .setDeleteIntent(deleteIntent(state.id))
+
+        if (state.hideSensitive) {
+            builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            val publicSub = state.publicSubtitle ?: "New notification"
+            val publicNotif = baseBuilder(channelIdFor(state.id))
+                .setSmallIcon(R.drawable.ic_stat_nowpulse)
+                .setContentTitle(state.headline)
+                .setContentText(publicSub)
+                .setSubText(subTextOf(state))
+                .setShortCriticalText(shortTextOf(state))
+                .setColor(state.accent.toInt())
+                .setCategory(category)
+                .build()
+            builder.setPublicVersion(publicNotif)
+        }
 
         if (state.promoted) {
             builder.setRequestPromotedOngoing(true)
@@ -208,6 +225,7 @@ class NowBarNotifier(private val context: Context) {
         ModuleId.STEPS -> "Step Goal"
         ModuleId.BLUETOOTH -> "Bluetooth Device"
         ModuleId.GITHUB -> "CI/CD Actions"
+        ModuleId.BRIDGE -> "Notification Relay"
         ModuleId.TEST -> "Diagnostics"
     }
 
@@ -223,6 +241,7 @@ class NowBarNotifier(private val context: Context) {
             ModuleId.STEPS -> "👟 "
             ModuleId.BLUETOOTH -> "🎧 "
             ModuleId.GITHUB -> "⚙ "
+            ModuleId.BRIDGE -> "🔔 "
             ModuleId.TEST -> "✨ "
         }
         val raw = state.chipText.ifBlank { state.headline }
@@ -281,6 +300,7 @@ class NowBarNotifier(private val context: Context) {
             ModuleId.POMODORO -> NowPulseConst.channelPomodoro
             ModuleId.BLUETOOTH -> NowPulseConst.channelBluetooth
             ModuleId.STEPS -> NowPulseConst.channelSteps
+            ModuleId.BRIDGE -> NowPulseConst.channelBridge
             ModuleId.TEST -> NowPulseConst.channelTest
         }
     }

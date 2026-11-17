@@ -1,5 +1,6 @@
 package com.nowpulse.app.ui.screens
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -97,6 +98,7 @@ fun ModuleDetailSheet(module: ModuleId, vm: NowPulseViewModel, onDismiss: () -> 
                 ModuleId.POMODORO -> PomodoroConfig(prefs, vm, state)
                 ModuleId.BLUETOOTH -> BluetoothConfig(prefs, vm)
                 ModuleId.STEPS -> StepsConfig(prefs, vm)
+                ModuleId.BRIDGE -> BridgeConfig(prefs, vm)
                 ModuleId.TEST -> Unit
             }
 
@@ -372,6 +374,59 @@ private fun GithubConfig(prefs: Prefs, vm: NowPulseViewModel) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun BridgeConfig(prefs: Prefs, vm: NowPulseViewModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var packagesInput by remember { mutableStateOf(prefs.bridgeWhitelistedPackages) }
+
+    ConfigGroup("Privacy & Lock Screen") {
+        SettingToggleRow(
+            title = "Hide Sensitive Message Bodies",
+            subtitle = "Replaces message and chat contents with 'New message' on the lock screen Now Bar pill.",
+            checked = prefs.bridgeHideSensitive,
+            onCheckedChange = { isChecked ->
+                vm.run { vm.container.modulePreferences.setBridgeHideSensitive(isChecked) }
+            },
+        )
+    }
+
+    ConfigGroup("Notification Access Permission") {
+        Text(
+            "Notification Bridge requires Android Notification Listener access to mirror notifications and ongoing status into the Now Bar.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = LocalNowPulsePalette.current.textSecondary,
+        )
+        PrimaryPillButton(
+            text = "Grant Notification Access",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                val intent = Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+            },
+        )
+    }
+
+    ConfigGroup("App Whitelist Filter (Optional)") {
+        Text(
+            "Leave blank to mirror all active notifications and ongoing activities, or enter comma-separated package names (e.g. com.whatsapp, com.spotify.music, com.google.android.apps.maps).",
+            style = MaterialTheme.typography.bodySmall,
+            color = LocalNowPulsePalette.current.textSecondary,
+        )
+        OutlinedTextField(
+            value = packagesInput,
+            onValueChange = {
+                packagesInput = it
+                vm.run { vm.container.modulePreferences.setBridgeWhitelistedPackages(it) }
+            },
+            label = { Text("Allowed package names") },
+            placeholder = { Text("com.whatsapp, com.spotify.music") },
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

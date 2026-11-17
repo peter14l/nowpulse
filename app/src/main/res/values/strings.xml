@@ -18,6 +18,9 @@
     <string name="channel_bluetooth_desc">Connected device battery and range telemetry.</string>
     <string name="channel_steps_name">Step Goal Pacer</string>
     <string name="channel_steps_desc">Daily step goal progress and walking pace.</string>
+    <string name="channel_bridge_name">Notification Bridge</string>
+    <string name="channel_bridge_desc">Mirrors notifications and ongoing updates from selected apps into the Now Bar.</string>
+    <string name="notification_listener_name">NowPulse Notification Relay</string>
     <string name="channel_test_name">Now Bar Diagnostics</string>
     <string name="channel_test_desc">Test Now Bar pill rendering.</string>
 </resources>

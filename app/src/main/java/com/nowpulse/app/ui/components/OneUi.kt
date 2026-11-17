@@ -69,6 +69,7 @@ fun visualFor(id: ModuleId): ModuleVisual {
         ModuleId.POMODORO -> ModuleVisual(Icons.Filled.Timer, p.violet, "Pomodoro")
         ModuleId.BLUETOOTH -> ModuleVisual(Icons.Filled.Headphones, p.cyan, "Bluetooth")
         ModuleId.STEPS -> ModuleVisual(Icons.Filled.DirectionsRun, p.green, "Step Goal")
+        ModuleId.BRIDGE -> ModuleVisual(Icons.Filled.NotificationsActive, p.violet, "Notification Relay")
         ModuleId.TEST -> ModuleVisual(Icons.Filled.NotificationsActive, p.primary, "Diagnostics")
     }
 }

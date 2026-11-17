@@ -41,5 +41,6 @@ object NowPulseConst {
     const val channelPomodoro = "nowpulse_pomodoro"
     const val channelBluetooth = "nowpulse_bluetooth"
     const val channelSteps = "nowpulse_steps"
+    const val channelBridge = "nowpulse_bridge"
     const val channelTest = "nowpulse_test"
 }

@@ -90,6 +90,10 @@ fun SetupScreen(vm: NowPulseViewModel) {
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         pm.isIgnoringBatteryOptimizations(context.packageName)
     }
+    val listenerGranted = remember(refresh, context) {
+        val flat = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
+        flat != null && flat.contains(context.packageName)
+    }
     val activeCount = states.values.count { it.active }
 
     val runtimeReady = notifState == GrantState.GRANTED &&
@@ -176,6 +180,16 @@ fun SetupScreen(vm: NowPulseViewModel) {
                         state = if (activityState == GrantState.GRANTED && btState == GrantState.GRANTED) GrantState.GRANTED
                         else if (activityState == GrantState.NA && btState == GrantState.NA) GrantState.NA else GrantState.NEEDS_GRANT,
                         action = { permLauncher.launch(requiredRuntimePermissions()) },
+                    )
+                    PrivilegeRow(
+                        title = "Notification Access (Relay)",
+                        subtitle = "Required for Notification Bridge module",
+                        state = if (listenerGranted) GrantState.GRANTED else GrantState.NEEDS_GRANT,
+                        action = {
+                            context.startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            })
+                        },
                     )
                 }
             }
