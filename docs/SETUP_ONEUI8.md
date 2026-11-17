@@ -59,11 +59,23 @@ Open NowPulse and configure modules in the Setup screen:
 
 ## Troubleshooting
 
+### NowPulse Is Missing from the "Now Bar apps" List
+
+The Now Bar apps list lives at **Settings > Lock screen and AOD > Now bar > Live notifications > See all**. A sideloaded third-party app only appears there when all of the following are true:
+
+1. **Developer toggle is ON:** `Developer options > Live notifications for all apps` (One UI 8 beta 3+). Without this, Samsung only lists first-party/whitelisted apps and NowPulse will never appear.
+2. **NowPulse has actually posted a live notification.** The list is populated from apps that are currently (or recently) presenting a promoted ongoing notification. Open NowPulse and tap **Setup > "Send 15s Test Now Bar Pill"** (or enable a module such as Charging) so the system registers the app, then re-open the list.
+3. **Notifications + lock screen are allowed:** `Settings > Notifications > NowPulse` — *Allow notifications*, *Lock screen*, and *Live notifications* must all be on. Also enable *Show content when unlocked* if the pill only shows the app name.
+4. **Promoted permission is granted:** on API 36 the app declares `POST_PROMOTED_NOTIFICATIONS` (normal permission, auto-granted). Verify with the **Promoted Live Notifications** row in the Setup screen — it deep-links to `Settings > Apps > NowPulse > Promoted notifications`.
+
+If the toggle is on, a test pill has been sent, and NowPulse still is not listed, the device/One UI build likely does not expose third-party Live Updates yet.
+
 ### Pills Do Not Appear in Now Bar
 
 Check the following:
 
 - **Developer toggle:** `Developer options > Live notifications for all apps` is ON.
+- **Live notification posted:** tap **Send 15s Test Now Bar Pill** in Setup; the list only shows apps that have presented a promoted notification.
 - **Promoted notifications permission:** Notification and promoted notification permissions are granted (especially on API 36).
 - **Notification channel importance:** NowPulse notification channels are enabled and not set to silent/minimized in system notification settings.
 - **Battery optimization:** NowPulse is not aggressively restricted/background-limited.

@@ -150,10 +150,10 @@ class NowBarNotifier(private val context: Context) {
         return PromotedStatus(canPost, null)
     }
 
-    /** Deep link to the system app notification settings (API 36+), where promotion is managed. */
+    /** Deep link to the system promoted-notification settings (API 36+). */
     fun promotedSettingsIntent(): Intent? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return null
-        return Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        return Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
