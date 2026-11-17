@@ -12,3 +12,9 @@
 
 # Kotlin metadata / coroutines.
 -dontwarn kotlinx.coroutines.**
+
+# Tink (pulled in by androidx.security-crypto) references errorprone / javax
+# annotations that are compile-only and never packaged at runtime.
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn javax.annotation.**
+-dontwarn org.jetbrains.annotations.**
