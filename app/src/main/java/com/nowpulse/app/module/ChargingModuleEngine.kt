@@ -98,15 +98,15 @@ class ChargingModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine 
         val voltageMv = battery?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1
         val tempTenths = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
         val temp = if (tempTenths >= 0) tempTenths / 10.0 else 0.0
+        val bm = ctx.app.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+        val bmIsCharging = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) bm.isCharging else false
         val pluggedType = battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
-        val plugged = pluggedType != 0
+        val plugged = pluggedType != 0 || bmIsCharging
 
         if (!plugged) {
             _state.value = _state.value.copy(active = false)
             return
         }
-
-        val bm = ctx.app.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
         val rawCurrent = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
         val milliAmps = ChargeMath.normalizeMilliAmps(rawCurrent.toDouble(), cfg.chargingUnitAuto)
         val volts = if (voltageMv > 0) voltageMv / 1000.0 else 0.0
@@ -138,10 +138,11 @@ class ChargingModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine 
         val chip = "${watts.roundToInt()}W  •  ${pct}%"
         val timeText = when {
             pct >= target -> "Target ${target}% reached"
-            minutesLeft != null -> "${minutesLeft}m to $target%"
+            minutesLeft != null -> "${target}% in ${minutesLeft}m"
             else -> "Charging"
         }
-        val subtitle = "${temp.roundToInt()}°C  •  $timeText"
+        val headlineText = "$tier  •  ${"%.1f".format(watts)}W"
+        val subtitle = "$timeText  •  ${temp.roundToInt()}°C  •  +$gain%"
 
         val metrics = listOf(
             NowBarMetric("Voltage", "${"%.1f".format(volts)} V"),
@@ -155,7 +156,7 @@ class ChargingModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine 
         _state.value = ModuleUiState(
             id = id,
             active = true,
-            headline = tier,
+            headline = headlineText,
             chipText = chip,
             subtitle = subtitle,
             percent = pct,
@@ -188,10 +189,20 @@ class ChargingModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine 
         if (temp >= cfg.chargingTempLimit && !alertedTemp) {
             alertedTemp = true
             vibrate()
+            playChime()
         }
         if (pct >= target && !alertedTarget) {
             alertedTarget = true
             vibrate()
+            playChime()
+        }
+    }
+
+    private fun playChime() {
+        runCatching {
+            val uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+            val ringtone = android.media.RingtoneManager.getRingtone(ctx.app, uri)
+            ringtone?.play()
         }
     }
 

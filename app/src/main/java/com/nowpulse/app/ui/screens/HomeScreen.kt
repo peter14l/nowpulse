@@ -73,7 +73,7 @@ fun HomeScreen(vm: NowPulseViewModel, onOpenModule: (ModuleId) -> Unit) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 140.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -147,7 +147,7 @@ private fun Header(activeCount: Int) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
             Text("6 Live Modules", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
             Text("  •  ", style = MaterialTheme.typography.bodySmall, color = palette.textTertiary)
-            Text("One UI 8 Ready", style = MaterialTheme.typography.bodySmall, color = palette.primary, fontWeight = FontWeight.W600)
+            Text("One UI 8/9 Ready", style = MaterialTheme.typography.bodySmall, color = palette.primary, fontWeight = FontWeight.W600)
         }
     }
 }

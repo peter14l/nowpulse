@@ -36,6 +36,7 @@ class PomodoroModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine 
     private var cfg = PomodoroConfig()
     private var phase = PomodoroPhase.FOCUS
     private var remainingMs = 25 * 60_000L
+    private var phaseEndTimeMs = 0L
     private var completedInSet = 0
     private var started = false
     private var ticking = false
@@ -55,13 +56,16 @@ class PomodoroModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine 
                     sessionsPerSet = p.pomodoroSessionsPerSet.coerceAtLeast(1),
                 )
                 taskLabel = p.pomodoroTaskLabel
-                if (remainingMs <= 0L) remainingMs = fullPhaseMs()
+                if (remainingMs <= 0L) {
+                    remainingMs = fullPhaseMs()
+                    if (ticking) phaseEndTimeMs = System.currentTimeMillis() + remainingMs
+                }
             }
         }
         ticker = ctx.scope.launch {
             while (running) {
                 if (ticking && started) {
-                    remainingMs -= 1_000L
+                    remainingMs = maxOf(0L, phaseEndTimeMs - System.currentTimeMillis())
                     if (remainingMs <= 0L) advancePhase(logCompletion = true)
                 }
                 emit()
@@ -80,9 +84,20 @@ class PomodoroModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine 
 
     override fun dispatch(actionId: String) {
         when (actionId) {
-            NowPulseConst.BTN_PAUSE -> { if (started) ticking = false }
-            NowPulseConst.BTN_RESUME -> { started = true; ticking = true }
-            NowPulseConst.BTN_SKIP -> { if (started) advancePhase(logCompletion = false) }
+            NowPulseConst.BTN_PAUSE -> {
+                if (started && ticking) {
+                    remainingMs = maxOf(0L, phaseEndTimeMs - System.currentTimeMillis())
+                    ticking = false
+                }
+            }
+            NowPulseConst.BTN_RESUME -> {
+                started = true
+                ticking = true
+                phaseEndTimeMs = System.currentTimeMillis() + remainingMs
+            }
+            NowPulseConst.BTN_SKIP -> {
+                if (started) advancePhase(logCompletion = false)
+            }
             NowPulseConst.BTN_RESET -> {
                 started = false
                 ticking = false
@@ -119,7 +134,8 @@ class PomodoroModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine 
         }
         phase = next
         remainingMs = fullPhaseMs()
-        vibrate()
+        if (ticking) phaseEndTimeMs = System.currentTimeMillis() + remainingMs
+        vibrateAndChime()
     }
 
     private fun fullPhaseMs(): Long = PomodoroLogic.minutes(phase, cfg).coerceAtLeast(1) * 60_000L
@@ -133,10 +149,15 @@ class PomodoroModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine 
             PomodoroPhase.FOCUS -> (completedInSet + 1).coerceAtMost(cfg.sessionsPerSet)
             else -> completedInSet.coerceAtLeast(1).coerceAtMost(cfg.sessionsPerSet)
         }
-        val subtitle = if (started) {
-            "${PomodoroLogic.label(phase)} • Session $sessionNumber/${cfg.sessionsPerSet}"
+        val headline = if (started) {
+            "${PomodoroLogic.label(phase)}  •  ${Fmt.mmss(remainingMs)}"
         } else {
-            "${PomodoroLogic.label(phase)} • Ready • Session $sessionNumber/${cfg.sessionsPerSet}"
+            "Pomodoro Focus"
+        }
+        val subtitle = if (started) {
+            "$taskLabel  •  Session $sessionNumber/${cfg.sessionsPerSet}  •  ${if (ticking) "Active" else "Paused"}"
+        } else {
+            "$taskLabel  •  Ready  •  Session $sessionNumber/${cfg.sessionsPerSet}"
         }
         val actions = if (started) {
             listOf(
@@ -158,7 +179,7 @@ class PomodoroModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine 
         _state.value = ModuleUiState(
             id = id,
             active = started,
-            headline = if (started) PomodoroLogic.label(phase) else "Pomodoro Focus",
+            headline = headline,
             chipText = Fmt.mmss(remainingMs),
             subtitle = subtitle,
             percent = percent,
@@ -175,13 +196,18 @@ class PomodoroModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine 
         )
     }
 
-    private fun vibrate() {
-        val vib = ctx.app.getSystemService(android.content.Context.VIBRATOR_SERVICE) as? Vibrator ?: return
+    private fun vibrateAndChime() {
+        val vib = ctx.app.getSystemService(android.content.Context.VIBRATOR_SERVICE) as? Vibrator
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vib.vibrate(VibrationEffect.createOneShot(120, VibrationEffect.DEFAULT_AMPLITUDE))
+            vib?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 150, 100, 250), -1))
         } else {
             @Suppress("DEPRECATION")
-            vib.vibrate(120)
+            vib?.vibrate(250)
+        }
+        runCatching {
+            val uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+            val ringtone = android.media.RingtoneManager.getRingtone(ctx.app, uri)
+            ringtone?.play()
         }
     }
 }

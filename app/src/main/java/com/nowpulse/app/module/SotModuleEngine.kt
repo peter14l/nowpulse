@@ -114,8 +114,9 @@ class SotModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         val remaining = SotMath.estimateRemainingMinutes(batteryEnd, drain)
 
         val offMs = ((now - sessionStartMs) - onMs).coerceAtLeast(0L)
-        val chip = if (onMs > 1000L) "SOT ${Fmt.hms(onMinutes)}" else if (drain > 0.5) "-${drain.roundToInt()}%/h" else "SOT 0m"
-        val subtitle = "Budget ${Fmt.hm(budget.toLong())} • ${drain.roundToInt()}%/h"
+        val chip = if (onMs > 1000L) "${Fmt.hms(onMinutes)}" else if (drain > 0.5) "-${drain.roundToInt()}%/h" else "SOT 0m"
+        val headline = "SOT ${Fmt.hms(onMinutes)}  •  ${batteryEnd}%"
+        val subtitle = "Budget ${Fmt.hm(budget.toLong())}  •  Drain ${"%.1f".format(drain)}%/h${remaining?.let { "  •  ${it}m left" } ?: ""}"
         val metrics = listOf(
             NowBarMetric("SOT", Fmt.hms(onMinutes)),
             NowBarMetric("Screen-off", Fmt.hm(offMs / 60_000L)),
@@ -128,7 +129,7 @@ class SotModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         _state.value = ModuleUiState(
             id = id,
             active = true,
-            headline = "Screen-On Time",
+            headline = headline,
             chipText = chip,
             subtitle = subtitle,
             percent = SotMath.budgetPercent(onMinutes, budget).coerceIn(0, 100),

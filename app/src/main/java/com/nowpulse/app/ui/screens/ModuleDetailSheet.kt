@@ -245,6 +245,7 @@ private fun SotConfig(prefs: Prefs, vm: NowPulseViewModel) {
             valueText = "${prefs.sotBudgetMinutes / 60}h ${prefs.sotBudgetMinutes % 60}m",
             value = prefs.sotBudgetMinutes.toFloat(),
             range = 30f..720f,
+            step = 15f,
             onValue = { vm.run { vm.container.modulePreferences.setSotBudget((it / 15f).toInt() * 15) } },
         )
     }
@@ -258,6 +259,7 @@ private fun StepsConfig(prefs: Prefs, vm: NowPulseViewModel) {
             valueText = "${prefs.stepsGoal}",
             value = prefs.stepsGoal.toFloat(),
             range = 2000f..30000f,
+            step = 500f,
             onValue = { vm.run { vm.container.modulePreferences.setStepsGoal((it / 500f).toInt() * 500) } },
         )
     }
@@ -409,14 +411,37 @@ private fun LabeledSlider(
     valueText: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,
+    step: Float = 1f,
     onValue: (Float) -> Unit,
 ) {
     val palette = LocalNowPulsePalette.current
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary, fontWeight = FontWeight.W600)
-            Surface(shape = RoundedCornerShape(50), color = palette.primary.copy(alpha = 0.16f)) {
-                Text(valueText, style = MaterialTheme.typography.labelMedium, color = palette.primary, fontWeight = FontWeight.W700, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Surface(
+                    onClick = { onValue((value - step).coerceIn(range.start, range.endInclusive)) },
+                    shape = CircleShape,
+                    color = palette.surface3,
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("−", color = palette.textPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                Surface(shape = RoundedCornerShape(50), color = palette.primary.copy(alpha = 0.16f)) {
+                    Text(valueText, style = MaterialTheme.typography.labelMedium, color = palette.primary, fontWeight = FontWeight.W700, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                }
+                Surface(
+                    onClick = { onValue((value + step).coerceIn(range.start, range.endInclusive)) },
+                    shape = CircleShape,
+                    color = palette.surface3,
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("+", color = palette.textPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
             }
         }
         Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onValue, valueRange = range)

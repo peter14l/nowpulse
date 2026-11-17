@@ -30,12 +30,16 @@ class NowBarOrchestratorService : Service() {
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
         }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 when (intent?.action) {
                     Intent.ACTION_SCREEN_ON -> container.onScreen(true)
                     Intent.ACTION_SCREEN_OFF -> container.onScreen(false)
+                    Intent.ACTION_POWER_CONNECTED -> container.onPower(true)
+                    Intent.ACTION_POWER_DISCONNECTED -> container.onPower(false)
                 }
             }
         }
@@ -74,6 +78,10 @@ class NowBarOrchestratorService : Service() {
     }
 
     private fun isPlugged(): Boolean {
+        val bm = getSystemService(Context.BATTERY_SERVICE) as? android.os.BatteryManager
+        if (bm != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            if (bm.isCharging) return true
+        }
         val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return false
         return battery.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0
     }

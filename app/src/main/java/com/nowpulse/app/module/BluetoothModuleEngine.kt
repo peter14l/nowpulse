@@ -93,8 +93,13 @@ class BluetoothModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine
             addAction(ACTION_BATTERY_LEVEL)
         }
         ContextCompat.registerReceiver(ctx.app, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        checkConnectedDevices()
         ticker = ctx.scope.launch {
-            while (running) { refresh(); delay(10_000) }
+            while (running) {
+                if (!connected) checkConnectedDevices()
+                refresh()
+                delay(10_000)
+            }
         }
         refresh()
     }
@@ -138,10 +143,15 @@ class BluetoothModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine
             batt != null && batt <= 20 -> "Low battery ($batt%)"
             else -> null
         }
+        val headline = buildString {
+            append(deviceName ?: "Bluetooth")
+            if (batt != null) append("  •  $batt%")
+        }
+
         _state.value = ModuleUiState(
             id = id,
             active = true,
-            headline = deviceName ?: "Bluetooth",
+            headline = headline,
             chipText = chip,
             subtitle = subtitle,
             percent = batt ?: 0,
@@ -153,6 +163,31 @@ class BluetoothModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine
             ),
             alert = alert,
         )
+    }
+
+    private fun checkConnectedDevices() {
+        if (!hasConnectPermission()) return
+        val bm = ctx.app.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager ?: return
+        val adapter = bm.adapter ?: return
+        if (!adapter.isEnabled) return
+
+        val connectedGatt = runCatching {
+            bm.getConnectedDevices(android.bluetooth.BluetoothProfile.GATT)
+        }.getOrNull() ?: emptyList()
+
+        val targetDevice = connectedGatt.firstOrNull() ?: runCatching {
+            adapter.bondedDevices.firstOrNull { device ->
+                val isConnectedMethod = device.javaClass.getMethod("isConnected")
+                (isConnectedMethod.invoke(device) as? Boolean) == true
+            }
+        }.getOrNull()
+
+        if (targetDevice != null) {
+            connected = true
+            deviceName = readName(targetDevice)
+            rssi = readRssi(targetDevice)
+            readBattery(targetDevice)
+        }
     }
 
     private fun shortName(): String {

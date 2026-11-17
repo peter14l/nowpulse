@@ -79,9 +79,9 @@ val DarkPalette = NowPulsePalette(
     red = Red,
     green = Green,
     textPrimary = Color.White,
-    textSecondary = Color(0xADFFFFFF),
-    textTertiary = Color(0x66FFFFFF),
-    outline = Color(0x1FFFFFFF),
+    textSecondary = Color(0xCCFFFFFF),
+    textTertiary = Color(0x8AFFFFFF),
+    outline = Color(0x2EFFFFFF),
     outlineVariant = Color(0x14FFFFFF),
     isDark = true,
 )

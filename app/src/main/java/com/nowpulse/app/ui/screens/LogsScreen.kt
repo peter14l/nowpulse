@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,9 +47,19 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private enum class LogFilter(val label: String) {
+    ALL("All"),
+    CHARGING("Charging"),
+    SOT("SOT"),
+    POMODORO("Pomodoro"),
+    STEPS("Steps")
+}
+
 @Composable
 fun LogsScreen(vm: NowPulseViewModel) {
     val palette = LocalNowPulsePalette.current
+    var activeFilter by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(LogFilter.ALL) }
+
     val charges by vm.chargeHistory.collectAsState(initial = emptyList())
     val chargeCount by vm.chargeCount.collectAsState(initial = 0)
     val sot by vm.sotHistory.collectAsState(initial = emptyList())
@@ -58,7 +69,7 @@ fun LogsScreen(vm: NowPulseViewModel) {
 
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 140.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
@@ -72,21 +83,55 @@ fun LogsScreen(vm: NowPulseViewModel) {
             }
         }
 
-        item { SectionHeader("Charging Sessions", "$chargeCount total") }
-        if (charges.isEmpty()) item { EmptyRow("No charging sessions recorded yet") }
-        items(charges.take(20)) { charge -> ChargeRow(charge) }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                LogFilter.entries.forEach { filter ->
+                    val selected = filter == activeFilter
+                    androidx.compose.material3.Surface(
+                        onClick = { activeFilter = filter },
+                        shape = RoundedCornerShape(50),
+                        color = if (selected) palette.primary else palette.surface2,
+                        modifier = Modifier.height(34.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 14.dp)) {
+                            Text(
+                                filter.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (selected) palette.onPrimary else palette.textSecondary,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                            )
+                        }
+                    }
+                }
+            }
+        }
 
-        item { SectionHeader("Screen-On Time", "last ${sot.size} days") }
-        if (sot.isEmpty()) item { EmptyRow("No screen-time data yet") }
-        items(sot.take(14)) { s -> SotRow(s) }
+        if (activeFilter == LogFilter.ALL || activeFilter == LogFilter.CHARGING) {
+            item { SectionHeader("Charging Sessions", "$chargeCount total") }
+            if (charges.isEmpty()) item { EmptyRow("No charging sessions recorded yet") }
+            items(charges.take(20)) { charge -> ChargeRow(charge) }
+        }
 
-        item { SectionHeader("Pomodoro", "$focus focus sessions") }
-        if (pomodoro.isEmpty()) item { EmptyRow("No focus sessions yet") }
-        items(pomodoro.take(20)) { p -> PomodoroRow(p) }
+        if (activeFilter == LogFilter.ALL || activeFilter == LogFilter.SOT) {
+            item { SectionHeader("Screen-On Time", "last ${sot.size} days") }
+            if (sot.isEmpty()) item { EmptyRow("No screen-time data yet") }
+            items(sot.take(14)) { s -> SotRow(s) }
+        }
 
-        item { SectionHeader("Steps", "last ${steps.size} days") }
-        if (steps.isEmpty()) item { EmptyRow("No step data yet") }
-        items(steps.take(14)) { s -> StepRow(s) }
+        if (activeFilter == LogFilter.ALL || activeFilter == LogFilter.POMODORO) {
+            item { SectionHeader("Pomodoro", "$focus focus sessions") }
+            if (pomodoro.isEmpty()) item { EmptyRow("No focus sessions yet") }
+            items(pomodoro.take(20)) { p -> PomodoroRow(p) }
+        }
+
+        if (activeFilter == LogFilter.ALL || activeFilter == LogFilter.STEPS) {
+            item { SectionHeader("Steps", "last ${steps.size} days") }
+            if (steps.isEmpty()) item { EmptyRow("No step data yet") }
+            items(steps.take(14)) { s -> StepRow(s) }
+        }
     }
 }
 

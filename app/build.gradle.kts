@@ -31,7 +31,7 @@ android {
             val ksPath = System.getenv("KEYSTORE_PATH")
             val ksBase64 = System.getenv("KEYSTORE_BASE64")
             if (!ksBase64.isNullOrBlank()) {
-                val tmp = File(buildDir, "release-signing.jks")
+                val tmp = File(layout.buildDirectory.asFile.get(), "release-signing.jks")
                 tmp.parentFile.mkdirs()
                 FileOutputStream(tmp).use {
                     it.write(Base64.getDecoder().decode(ksBase64))

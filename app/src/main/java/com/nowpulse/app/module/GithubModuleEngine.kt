@@ -157,7 +157,13 @@ class GithubModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
             accent = accent,
             metrics = metrics,
             actions = listOf(
-                NowBarAction(NowPulseConst.BTN_OPEN_LOGS, "Open Logs", R.drawable.ic_action_open, primary = true),
+                NowBarAction(
+                    id = NowPulseConst.BTN_OPEN_LOGS,
+                    label = "Open Logs",
+                    iconRes = R.drawable.ic_action_open,
+                    primary = true,
+                    extraUrl = lastUrl,
+                ),
                 NowBarAction(NowPulseConst.BTN_REFRESH, "Refresh", R.drawable.ic_action_refresh),
             ),
             promoted = runningNow,

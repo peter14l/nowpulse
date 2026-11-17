@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
@@ -24,11 +25,12 @@ import com.nowpulse.app.service.NowBarOrchestratorService
  * + [NotificationCompat.Builder.setShortCriticalText]. On earlier releases the same
  * builder degrades gracefully to a standard ongoing progress notification.
  *
- * Promotion requirements (per developer.android.com live-update guide):
+ * Promotion requirements (per developer.android.com live-update guide & One UI 8/9):
  *  - ongoing + contentTitle + an allowed style (ProgressStyle)
  *  - request promotion (setRequestPromotedOngoing / EXTRA_REQUEST_PROMOTED_ONGOING)
- *  - POST_PROMOTED_NOTIFICATIONS declared; channel NOT IMPORTANCE_MIN
- *  - no RemoteViews, not a group summary, not colorized
+ *  - POST_PROMOTED_NOTIFICATIONS declared; channel importance at least IMPORTANCE_DEFAULT
+ *  - silent alerting on progress updates (setSound(null, null), onlyAlertOnce=true)
+ *  - domain-specific notification category to survive Do Not Disturb (DND)
  */
 class NowBarNotifier(private val context: Context) {
 
@@ -43,38 +45,67 @@ class NowBarNotifier(private val context: Context) {
             moduleChannel(ModuleId.POMODORO, R.string.channel_pomodoro_name, R.string.channel_pomodoro_desc),
             moduleChannel(ModuleId.BLUETOOTH, R.string.channel_bluetooth_name, R.string.channel_bluetooth_desc),
             moduleChannel(ModuleId.STEPS, R.string.channel_steps_name, R.string.channel_steps_desc),
-            channel(NowPulseConst.channelTest, R.string.channel_test_name, R.string.channel_test_desc, NotificationManager.IMPORTANCE_LOW),
+            channel(NowPulseConst.channelTest, R.string.channel_test_name, R.string.channel_test_desc, NotificationManager.IMPORTANCE_DEFAULT),
         )
         channels.forEach { manager.createNotificationChannel(it) }
     }
 
     private fun channel(id: String, nameRes: Int, descRes: Int, importance: Int) =
-        android.app.NotificationChannel(id, context.getString(nameRes), importance)
-            .apply { description = context.getString(descRes) }
+        android.app.NotificationChannel(id, context.getString(nameRes), importance).apply {
+            description = context.getString(descRes)
+            if (importance >= NotificationManager.IMPORTANCE_DEFAULT) {
+                setSound(null, null)
+                enableVibration(false)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            }
+        }
 
     private fun moduleChannel(id: ModuleId, nameRes: Int, descRes: Int) =
-        channel(channelIdFor(id), nameRes, descRes, NotificationManager.IMPORTANCE_LOW)
+        channel(channelIdFor(id), nameRes, descRes, NotificationManager.IMPORTANCE_DEFAULT)
 
     fun render(state: ModuleUiState) {
         if (!state.active) {
-            manager.cancel(state.id.notifId)
+            dismiss(state.id)
             return
         }
         manager.notify(state.id.notifId, build(state))
     }
 
-    fun dismiss(module: ModuleId) = manager.cancel(module.notifId)
+    fun dismiss(module: ModuleId) {
+        runCatching {
+            // Un-promote and mark non-ongoing prior to cancel so One UI 8/9 cutout buffer drops the pill immediately
+            val clearPill = baseBuilder(channelIdFor(module))
+                .setOngoing(false)
+                .setRequestPromotedOngoing(false)
+                .setContentTitle("Dismissing")
+                .setSmallIcon(R.drawable.ic_stat_nowpulse)
+                .build()
+            manager.notify(module.notifId, clearPill)
+        }
+        manager.cancel(module.notifId)
+    }
 
     /** Build a single module notification (also used to validate promotable characteristics). */
     fun build(state: ModuleUiState): Notification {
+        val category = when (state.id) {
+            ModuleId.POMODORO -> NotificationCompat.CATEGORY_STOPWATCH
+            ModuleId.STEPS -> NotificationCompat.CATEGORY_WORKOUT
+            ModuleId.CHARGING -> NotificationCompat.CATEGORY_STATUS
+            ModuleId.SOT -> NotificationCompat.CATEGORY_STATUS
+            ModuleId.BLUETOOTH -> NotificationCompat.CATEGORY_STATUS
+            ModuleId.GITHUB -> NotificationCompat.CATEGORY_EVENT
+            ModuleId.TEST -> NotificationCompat.CATEGORY_STATUS
+        }
+
         val builder = baseBuilder(channelIdFor(state.id))
             .setOngoing(state.ongoing)
             .setSilent(true)
             .setOnlyAlertOnce(true)
-            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setCategory(category)
             .setColor(state.accent.toInt())
             .setContentTitle(state.headline)
             .setContentText(subtitleOf(state))
+            .setSubText(subTextOf(state))
             .setDeleteIntent(deleteIntent(state.id))
 
         if (state.promoted) {
@@ -91,11 +122,15 @@ class NowBarNotifier(private val context: Context) {
             val segments = state.segments.ifEmpty {
                 listOf(com.nowpulse.app.module.NowBarSegment(100, state.accent))
             }
-            // Single accent tone keeps the pill clean; segment weights still scale the fill.
-            val barColor = segments.first().color
             segments.forEach { seg ->
                 style.addProgressSegment(
-                    NotificationCompat.ProgressStyle.Segment(seg.weight).setColor(barColor.toInt())
+                    NotificationCompat.ProgressStyle.Segment(seg.weight).setColor(seg.color.toInt())
+                )
+            }
+            state.points.forEach { pt ->
+                style.addProgressPoint(
+                    NotificationCompat.ProgressStyle.Point(pt.position.coerceIn(0, 100))
+                        .setColor(pt.color.toInt())
                 )
             }
             style.setProgress(state.percent.coerceIn(0, 100))
@@ -104,7 +139,7 @@ class NowBarNotifier(private val context: Context) {
         builder.setStyle(style)
 
         state.actions.forEachIndexed { index, action ->
-            val pi = buttonIntent(state.id, action.id, state.id.ordinal * 100 + index)
+            val pi = buttonIntent(state.id, action.id, state.id.ordinal * 100 + index, action.extraUrl)
             builder.addAction(action.iconRes, action.label, pi)
         }
 
@@ -118,12 +153,15 @@ class NowBarNotifier(private val context: Context) {
         } else {
             "$activeCount module${if (activeCount == 1) "" else "s"} live in the Now Bar"
         }
-        return baseBuilder(NowPulseConst.channelService)
+        return NotificationCompat.Builder(context, NowPulseConst.channelService)
+            .setSmallIcon(R.drawable.ic_stat_nowpulse)
+            .setContentIntent(openAppIntent())
+            .setShowWhen(false)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .setOngoing(true)
             .setContentTitle("NowPulse active")
             .setContentText(text)
             .setPriority(NotificationCompat.PRIORITY_MIN)
-            .setSmallIcon(R.drawable.ic_stat_nowpulse)
             .build()
     }
 
@@ -161,15 +199,35 @@ class NowBarNotifier(private val context: Context) {
             .setContentIntent(openAppIntent())
             .setShowWhen(false)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
 
-    /** Clean one-line subtitle for the pill — engines already format a concise string. */
+    private fun subTextOf(state: ModuleUiState): String = when (state.id) {
+        ModuleId.CHARGING -> "Smart Charging"
+        ModuleId.POMODORO -> "Pomodoro Focus"
+        ModuleId.SOT -> "SOT & Drain"
+        ModuleId.STEPS -> "Step Goal"
+        ModuleId.BLUETOOTH -> "Bluetooth Device"
+        ModuleId.GITHUB -> "CI/CD Actions"
+        ModuleId.TEST -> "Diagnostics"
+    }
+
+    /** Clean one-line subtitle for the pill — engines format a concise string. */
     private fun subtitleOf(state: ModuleUiState): String = state.subtitle
 
-    /** Compact status text for the Now Bar chip (the system truncates around 7 glyphs). */
+    /** Compact status text for the Now Bar chip (the system truncates around 7-10 glyphs). */
     private fun shortTextOf(state: ModuleUiState): String {
+        val icon = when (state.id) {
+            ModuleId.CHARGING -> "⚡ "
+            ModuleId.POMODORO -> "⏱ "
+            ModuleId.SOT -> "📱 "
+            ModuleId.STEPS -> "👟 "
+            ModuleId.BLUETOOTH -> "🎧 "
+            ModuleId.GITHUB -> "⚙ "
+            ModuleId.TEST -> "✨ "
+        }
         val raw = state.chipText.ifBlank { state.headline }
-        return raw.substringBefore('•').trim().take(10).ifBlank { state.headline.take(10) }
+        val trimmed = raw.substringBefore('•').trim()
+        return (icon + trimmed).take(12)
     }
 
     private fun openAppIntent(): PendingIntent {
@@ -181,7 +239,15 @@ class NowBarNotifier(private val context: Context) {
         )
     }
 
-    private fun buttonIntent(module: ModuleId, action: String, requestCode: Int): PendingIntent {
+    private fun buttonIntent(module: ModuleId, action: String, requestCode: Int, extraUrl: String? = null): PendingIntent {
+        if (action == NowPulseConst.BTN_OPEN_LOGS && !extraUrl.isNullOrBlank()) {
+            val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(extraUrl))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            return PendingIntent.getActivity(
+                context, requestCode, viewIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
         val intent = Intent(context, NowBarOrchestratorService::class.java).apply {
             this.action = NowPulseConst.ACTION_BUTTON
             putExtra(NowPulseConst.EXTRA_MODULE, module.key)

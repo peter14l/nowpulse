@@ -38,6 +38,7 @@ data class NowBarAction(
     val label: String,
     val iconRes: Int,
     val primary: Boolean = false,
+    val extraUrl: String? = null,
 )
 
 /** A single key/value readout for the expanded Now Bar card. */

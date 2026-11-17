@@ -148,7 +148,7 @@ class AppContainer private constructor(context: Context) {
     fun dispatch(moduleKey: String?, action: String?) {
         val module = ModuleId.from(moduleKey) ?: return
         if (action == null) return
-        if (action == NowPulseConst.BTN_USER_DISMISSED) {
+        if (action == NowPulseConst.BTN_USER_DISMISSED || action == NowPulseConst.BTN_DISMISS) {
             onUserDismissed(module)
         } else {
             engines[module]?.dispatch(action)

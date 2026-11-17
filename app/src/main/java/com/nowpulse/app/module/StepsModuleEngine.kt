@@ -74,6 +74,12 @@ class StepsModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         }
         ticker = ctx.scope.launch {
             while (running) {
+                if (stepSensor == null && hasActivityPermission()) {
+                    stepSensor = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
+                    stepSensor?.let {
+                        sensorManager.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_UI)
+                    }
+                }
                 addSample(System.currentTimeMillis(), currentTotal)
                 cadence = computeCadence()
                 emit()
@@ -132,7 +138,8 @@ class StepsModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         val percent = StepMath.progressPercentBounded(steps, goal)
         val accent = if (percent >= 100) NowColors.Emerald else NowColors.Emerald
 
-        val chip = if (granted) "${Fmt.compactSteps(steps)} steps" else "No sensor access"
+        val chip = if (granted) "${Fmt.compactSteps(steps)}" else "No sensor access"
+        val headline = if (granted) "$steps Steps  •  ${StepMath.progressPercent(steps, goal)}%" else "Step Goal"
         val subtitle = if (granted) {
             "${StepMath.progressPercent(steps, goal)}% of ${Fmt.compactSteps(goal)}  •  $cadence spm  •  ${"%.2f".format(km)} km"
         } else {
@@ -150,7 +157,7 @@ class StepsModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         _state.value = ModuleUiState(
             id = id,
             active = granted && stepSensor != null,
-            headline = "Step Goal",
+            headline = headline,
             chipText = chip,
             subtitle = subtitle,
             percent = percent,

@@ -133,22 +133,34 @@ fun SegmentedBar(
         animationSpec = tween(450),
         label = "bar",
     )
-    val fillColor = segments.firstOrNull()?.color?.let { Color(it.toInt()) }
-        ?: LocalNowPulsePalette.current.primary
     Canvas(modifier = modifier.height(height)) {
         val w = size.width
         val h = size.height
         val r = h / 2f
         drawRoundRect(color = trackColor, cornerRadius = CornerRadius(r, r))
-        val fillW = (animated / 100f * w).coerceIn(0f, w)
-        if (fillW > 0.5f) {
-            val cr = r.coerceAtMost(fillW / 2f)
-            drawRoundRect(
-                color = fillColor,
-                topLeft = Offset(0f, 0f),
-                size = Size(fillW, h),
-                cornerRadius = CornerRadius(cr, cr),
-            )
+        
+        val totalWeight = segments.sumOf { it.weight.coerceAtLeast(1) }.toFloat().coerceAtLeast(1f)
+        var currentOffset = 0f
+        val fillLimit = (animated / 100f * w).coerceIn(0f, w)
+
+        segments.forEach { seg ->
+            val segWidth = (seg.weight / totalWeight) * w
+            val segStart = currentOffset
+            currentOffset += segWidth
+
+            if (fillLimit > segStart) {
+                val sliceStart = segStart
+                val sliceWidth = (fillLimit - sliceStart).coerceAtMost(segWidth)
+                if (sliceWidth > 0.5f) {
+                    val cr = r.coerceAtMost(sliceWidth / 2f)
+                    drawRoundRect(
+                        color = Color(seg.color.toInt()),
+                        topLeft = Offset(sliceStart, 0f),
+                        size = Size(sliceWidth, h),
+                        cornerRadius = CornerRadius(cr, cr),
+                    )
+                }
+            }
         }
         points.forEach { pt ->
             val x = (pt.position.coerceIn(0, 100) / 100f) * w
