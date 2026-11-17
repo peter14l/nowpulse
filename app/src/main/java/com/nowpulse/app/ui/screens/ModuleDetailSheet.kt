@@ -58,6 +58,9 @@ import com.nowpulse.app.ui.components.SegmentedBar
 import com.nowpulse.app.ui.components.SettingToggleRow
 import com.nowpulse.app.ui.components.visualFor
 import com.nowpulse.app.ui.theme.LocalNowPulsePalette
+import com.nowpulse.app.ui.theme.NowPulseTextStyles
+import com.nowpulse.app.ui.theme.NpRadius
+import androidx.compose.ui.unit.sp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -124,41 +127,72 @@ private fun LivePreview(state: ModuleUiState?, module: ModuleId) {
     val palette = LocalNowPulsePalette.current
     val visual = visualFor(module)
     val accent = state?.accent?.let { Color(it.toInt()) } ?: visual.accent
-    NowPulseCard(modifier = Modifier.fillMaxWidth(), surface = palette.surface2) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    NowPulseCard(modifier = Modifier.fillMaxWidth(), surface = palette.surface1) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("LIVE PREVIEW", style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = palette.textTertiary)
-                Text(state?.chipText ?: "Idle", style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = accent, fontWeight = FontWeight.W700)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(7.dp).clip(CircleShape)
+                            .background(if (state?.active == true) accent else palette.textTertiary)
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Text("LIVE PREVIEW", style = NowPulseTextStyles.labelCaps, color = palette.textTertiary)
+                }
+                Text(
+                    state?.chipText ?: "Idle",
+                    style = NowPulseTextStyles.labelCaps,
+                    color = accent,
+                    fontWeight = FontWeight.W700,
+                )
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    state?.headline ?: visual.label,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.textPrimary,
+                    fontWeight = FontWeight.W600,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "${state?.percent ?: 0}%",
+                    style = NowPulseTextStyles.tabularStat.copy(fontWeight = FontWeight.W700),
+                    color = palette.textPrimary,
+                )
             }
             SegmentedBar(
-                segments = state?.segments?.ifEmpty { null } ?: listOf(com.nowpulse.app.module.NowBarSegment(100, accent.toArgbLong())),
+                segments = state?.segments?.ifEmpty { null }
+                    ?: listOf(com.nowpulse.app.module.NowBarSegment(100, accent.toArgbLong())),
                 percent = state?.percent ?: 0,
                 points = state?.points ?: emptyList(),
                 modifier = Modifier.fillMaxWidth(),
-                height = 10.dp,
+                height = 6.dp,
             )
+            state?.subtitle?.takeIf { it.isNotBlank() }?.let { subtitle ->
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             if (state != null && state.metrics.isNotEmpty()) {
                 state.metrics.take(4).chunked(2).forEach { rowItems ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         rowItems.forEach { m ->
-                            androidx.compose.material3.Surface(
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(14.dp),
-                                color = palette.surface1,
+                            Column(
+                                Modifier.weight(1f)
+                                    .clip(RoundedCornerShape(NpRadius.chip))
+                                    .background(palette.surface2)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
                             ) {
-                                Column(Modifier.padding(12.dp)) {
-                                    Text(m.label.uppercase(), style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = palette.textTertiary)
-                                    Text(m.value, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = palette.textPrimary, fontWeight = FontWeight.W600, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
+                                Text(m.label.uppercase(), style = NowPulseTextStyles.labelCaps, color = palette.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(m.value, style = NowPulseTextStyles.tabularStat.copy(fontWeight = FontWeight.W600, fontSize = 15.sp), color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                         if (rowItems.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             }
-            state?.alert?.let {
-                Surface(shape = RoundedCornerShape(12.dp), color = palette.red.copy(alpha = 0.14f), modifier = Modifier.fillMaxWidth()) {
-                    Text(it, color = palette.red, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
+            state?.alert?.let { alert ->
+                Surface(shape = RoundedCornerShape(NpRadius.chip), color = palette.red.copy(alpha = 0.12f), modifier = Modifier.fillMaxWidth()) {
+                    Text(alert, color = palette.red, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
                 }
             }
         }

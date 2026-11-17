@@ -106,12 +106,6 @@ fun HomeScreen(vm: NowPulseViewModel, onOpenModule: (ModuleId) -> Unit) {
                         )
                     }
                 }
-                Text(
-                    "Reorder",
-                    color = palette.primary,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.W600,
-                )
             }
         }
         items(MODULE_ORDER, key = { it.key }) { module ->
@@ -122,9 +116,6 @@ fun HomeScreen(vm: NowPulseViewModel, onOpenModule: (ModuleId) -> Unit) {
                 onToggle = { enabled -> vm.setModuleEnabled(module, enabled) },
                 onClick = { onOpenModule(module) },
             )
-        }
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            MarketplaceBanner()
         }
     }
 }
@@ -167,10 +158,8 @@ private fun HeroCapsule(state: ModuleUiState?, onClick: () -> Unit) {
     val visual = visualFor(state?.id ?: ModuleId.CHARGING)
     val accent = state?.accent?.let { Color(it.toInt()) } ?: visual.accent
     val percent = state?.percent ?: 0
-    val segments = state?.segments?.takeIf { it.isNotEmpty() } ?: listOf(
-        com.nowpulse.app.module.NowBarSegment(80, NowColors.Primary),
-        com.nowpulse.app.module.NowBarSegment(20, NowColors.Amber),
-    )
+    val segments = state?.segments?.takeIf { it.isNotEmpty() }
+        ?: listOf(com.nowpulse.app.module.NowBarSegment(100, NowColors.Primary))
     val points = state?.points ?: emptyList()
 
     NowPulseCard(
@@ -178,79 +167,56 @@ private fun HeroCapsule(state: ModuleUiState?, onClick: () -> Unit) {
         surface = palette.surface2,
         contentPadding = PaddingValues(20.dp),
     ) {
-        // ambient glow
-        Box(Modifier.size(160.dp).align(Alignment.TopEnd).clip(CircleShape).background(accent.copy(alpha = 0.10f)))
-        Column(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("SAMSUNG DYNAMIC ISLAND CAPSULE", style = NowPulseTextStyles.labelCaps, color = palette.textTertiary, fontWeight = FontWeight.W700)
-                Text("Tap capsule to preview", style = NowPulseTextStyles.labelCaps, color = palette.textTertiary)
-            }
-            Spacer(Modifier.height(12.dp))
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = palette.canvas.copy(alpha = 0.55f),
-                border = androidx.compose.foundation.BorderStroke(1.dp, palette.hairline),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(Modifier.padding(16.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier.size(40.dp).clip(CircleShape).background(accent.copy(alpha = 0.18f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(visual.icon, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                state?.headline ?: visual.label,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = palette.textPrimary,
-                                fontWeight = FontWeight.W700,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Surface(shape = RoundedCornerShape(50), color = accent.copy(alpha = 0.14f)) {
-                                    Text(
-                                        state?.chipText ?: "Ready",
-                                        style = NowPulseTextStyles.labelCaps,
-                                        color = accent,
-                                        fontWeight = FontWeight.W700,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                    )
-                                }
-                            }
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                "$percent",
-                                style = NowPulseTextStyles.tabularStatLarge.copy(fontSize = 26.sp),
-                                color = palette.textPrimary,
-                                fontWeight = FontWeight.W800,
-                            )
-                            Text(
-                                "of 100",
-                                style = NowPulseTextStyles.labelCaps,
-                                color = palette.textTertiary,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    SegmentedBar(
-                        segments = segments,
-                        percent = percent,
-                        points = points,
-                        modifier = Modifier.fillMaxWidth(),
-                        height = 10.dp,
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(visual.icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        state?.headline ?: visual.label,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.W600,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Fast Boost", style = NowPulseTextStyles.labelCaps, color = palette.textTertiary)
-                        Text(state?.subtitle ?: "Live telemetry preview", style = NowPulseTextStyles.labelCaps, color = palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("100% Full", style = NowPulseTextStyles.labelCaps, color = palette.textTertiary)
-                    }
+                    Text(
+                        state?.chipText ?: "Live module",
+                        style = NowPulseTextStyles.labelCaps,
+                        color = palette.textTertiary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "$percent",
+                        style = NowPulseTextStyles.tabularStatLarge.copy(fontSize = 28.sp),
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.W700,
+                    )
+                    Text("%", style = NowPulseTextStyles.labelCaps, color = palette.textTertiary)
                 }
             }
+            SegmentedBar(
+                segments = segments,
+                percent = percent,
+                points = points,
+                modifier = Modifier.fillMaxWidth(),
+                height = 6.dp,
+            )
+            Text(
+                state?.subtitle ?: "Live telemetry preview",
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -326,30 +292,5 @@ private fun ModuleCard(
     }
 }
 
-@Composable
-private fun MarketplaceBanner() {
-    val palette = LocalNowPulsePalette.current
-    Surface(
-        onClick = {},
-        modifier = Modifier.fillMaxWidth().height(64.dp),
-        shape = RoundedCornerShape(22.dp),
-        color = palette.surface2,
-        border = androidx.compose.foundation.BorderStroke(1.dp, palette.hairline),
-    ) {
-        Row(
-            Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(Modifier.size(34.dp).clip(CircleShape).background(palette.surface3), contentAlignment = Alignment.Center) {
-                Text("+", color = palette.primary, fontWeight = FontWeight.W700)
-            }
-            Column(Modifier.weight(1f)) {
-                Text("Explore Module Marketplace", style = MaterialTheme.typography.titleSmall, color = palette.textPrimary, fontWeight = FontWeight.W700)
-                Text("Spotify Live, Crypto Ticker, Flights, and more", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
-            }
-            Text("›", color = palette.textSecondary, style = MaterialTheme.typography.titleLarge)
-        }
-    }
-}
+
 

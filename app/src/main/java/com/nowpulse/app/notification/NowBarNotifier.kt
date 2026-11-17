@@ -81,7 +81,7 @@ class NowBarNotifier(private val context: Context) {
             builder.setRequestPromotedOngoing(true)
             builder.setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         }
-        builder.setShortCriticalText(state.chipText.ifBlank { state.headline })
+        builder.setShortCriticalText(shortTextOf(state))
 
         val style = NotificationCompat.ProgressStyle()
         if (state.indeterminate) {
@@ -91,14 +91,11 @@ class NowBarNotifier(private val context: Context) {
             val segments = state.segments.ifEmpty {
                 listOf(com.nowpulse.app.module.NowBarSegment(100, state.accent))
             }
+            // Single accent tone keeps the pill clean; segment weights still scale the fill.
+            val barColor = segments.first().color
             segments.forEach { seg ->
                 style.addProgressSegment(
-                    NotificationCompat.ProgressStyle.Segment(seg.weight).setColor(seg.color.toInt())
-                )
-            }
-            state.points.forEach { pt ->
-                style.addProgressPoint(
-                    NotificationCompat.ProgressStyle.Point(pt.position).setColor(pt.color.toInt())
+                    NotificationCompat.ProgressStyle.Segment(seg.weight).setColor(barColor.toInt())
                 )
             }
             style.setProgress(state.percent.coerceIn(0, 100))
@@ -163,13 +160,16 @@ class NowBarNotifier(private val context: Context) {
             .setSmallIcon(R.drawable.ic_stat_nowpulse)
             .setContentIntent(openAppIntent())
             .setShowWhen(false)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setPriority(NotificationCompat.PRIORITY_LOW)
 
-    private fun subtitleOf(state: ModuleUiState): String {
-        val parts = mutableListOf<String>()
-        if (state.subtitle.isNotBlank()) parts.add(state.subtitle)
-        state.metrics.take(3).forEach { parts.add("${it.label} ${it.value}") }
-        return parts.joinToString("  •  ")
+    /** Clean one-line subtitle for the pill — engines already format a concise string. */
+    private fun subtitleOf(state: ModuleUiState): String = state.subtitle
+
+    /** Compact status text for the Now Bar chip (the system truncates around 7 glyphs). */
+    private fun shortTextOf(state: ModuleUiState): String {
+        val raw = state.chipText.ifBlank { state.headline }
+        return raw.substringBefore('•').trim().take(10).ifBlank { state.headline.take(10) }
     }
 
     private fun openAppIntent(): PendingIntent {

@@ -114,9 +114,8 @@ fun PillSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: M
 }
 
 /**
- * Segmented progress bar with milestone ticks — the signature Now Bar telemetry
- * track. [percent] fills the [segments] (weights are relative) and [points] draw
- * vertical milestone markers at their percent positions.
+ * Minimal progress bar with milestone ticks. A single accent tone fills the track
+ * to [percent]; [points] draw thin milestone markers at their percent positions.
  */
 @Composable
 fun SegmentedBar(
@@ -125,44 +124,39 @@ fun SegmentedBar(
     points: List<NowBarPoint>,
     modifier: Modifier = Modifier,
     trackColor: Color = LocalNowPulsePalette.current.surface3,
-    height: androidx.compose.ui.unit.Dp = 10.dp,
+    height: androidx.compose.ui.unit.Dp = 6.dp,
     animate: Boolean = true,
 ) {
     val target = percent.coerceIn(0, 100).toFloat()
     val animated by animateFloatAsState(
-        targetValue = if (animate) target else target,
-        animationSpec = tween(500),
-        label = "seg",
+        targetValue = target,
+        animationSpec = tween(450),
+        label = "bar",
     )
+    val fillColor = segments.firstOrNull()?.color?.let { Color(it.toInt()) }
+        ?: LocalNowPulsePalette.current.primary
     Canvas(modifier = modifier.height(height)) {
         val w = size.width
         val h = size.height
         val r = h / 2f
         drawRoundRect(color = trackColor, cornerRadius = CornerRadius(r, r))
-        val total = segments.sumOf { it.weight }.toFloat().coerceAtLeast(1f)
-        var acc = 0f
-        segments.forEach { seg ->
-            val segStart = acc / total * w
-            acc += seg.weight
-            val segEnd = acc / total * w
-            val segW = segEnd - segStart
-            val fill = (animated / 100f * w - segStart).coerceIn(0f, segW)
-            if (fill > 0.5f) {
-                drawRoundRect(
-                    color = Color(seg.color),
-                    topLeft = Offset(segStart, 0f),
-                    size = Size(fill, h),
-                    cornerRadius = CornerRadius(r, r),
-                )
-            }
+        val fillW = (animated / 100f * w).coerceIn(0f, w)
+        if (fillW > 0.5f) {
+            val cr = r.coerceAtMost(fillW / 2f)
+            drawRoundRect(
+                color = fillColor,
+                topLeft = Offset(0f, 0f),
+                size = Size(fillW, h),
+                cornerRadius = CornerRadius(cr, cr),
+            )
         }
         points.forEach { pt ->
             val x = (pt.position.coerceIn(0, 100) / 100f) * w
             drawLine(
-                color = Color(pt.color),
+                color = Color(pt.color).copy(alpha = 0.9f),
                 start = Offset(x, 0f),
                 end = Offset(x, h),
-                strokeWidth = (2f).dp.toPx(),
+                strokeWidth = 1.5.dp.toPx(),
                 cap = StrokeCap.Round,
             )
         }
