@@ -19,7 +19,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Play
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -269,7 +270,7 @@ private fun PomodoroConfig(prefs: Prefs, vm: NowPulseViewModel, state: ModuleUiS
                 text = if (state?.active == true) "Running" else "Start",
                 modifier = Modifier.weight(1f),
                 onClick = { vm.pomodoro(NowPulseConst.BTN_RESUME); vm.startService() },
-                icon = Icons.Filled.Play,
+                icon = Icons.Filled.PlayArrow,
             )
             GhostPillButton("Pause", Modifier.weight(1f), onClick = { vm.pomodoro(NowPulseConst.BTN_PAUSE) })
             GhostPillButton("Skip", Modifier.weight(1f), onClick = { vm.pomodoro(NowPulseConst.BTN_SKIP) })

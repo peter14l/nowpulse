@@ -1,6 +1,6 @@
 package com.nowpulse.app.module
 
-import android.content.BatteryManager
+import android.os.BatteryManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -138,7 +138,7 @@ class ChargingModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine 
         val chip = "${watts.roundToInt()}W  •  ${pct}%"
         val timeText = when {
             pct >= target -> "Target ${target}% reached"
-            minutesLeft != null -> "$minutesLeftm to $target%"
+            minutesLeft != null -> "${minutesLeft}m to $target%"
             else -> "Charging"
         }
         val subtitle = "${temp.roundToInt()}°C  •  $timeText"

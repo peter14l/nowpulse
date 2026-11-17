@@ -132,8 +132,9 @@ class BluetoothModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine
             add(NowBarMetric("Range", range))
             rssi?.let { add(NowBarMetric("Signal", "$it dBm")) }
         }
+        val rssiNow = rssi
         val alert = when {
-            rssi != null && rssi < cfg.bluetoothAlertRssi -> "Weak signal (${rssi} dBm) — device may be far"
+            rssiNow != null && rssiNow < cfg.bluetoothAlertRssi -> "Weak signal (${rssiNow} dBm) — device may be far"
             batt != null && batt <= 20 -> "Low battery ($batt%)"
             else -> null
         }

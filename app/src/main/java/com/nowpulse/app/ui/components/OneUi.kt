@@ -59,6 +59,7 @@ import com.nowpulse.app.ui.theme.NpRadius
 
 data class ModuleVisual(val icon: ImageVector, val accent: Color, val label: String)
 
+@Composable
 fun visualFor(id: ModuleId): ModuleVisual {
     val p = LocalNowPulsePalette.current
     return when (id) {
@@ -148,7 +149,7 @@ fun SegmentedBar(
             val fill = (animated / 100f * w - segStart).coerceIn(0f, segW)
             if (fill > 0.5f) {
                 drawRoundRect(
-                    color = seg.color,
+                    color = Color(seg.color),
                     topLeft = Offset(segStart, 0f),
                     size = Size(fill, h),
                     cornerRadius = CornerRadius(r, r),
@@ -158,7 +159,7 @@ fun SegmentedBar(
         points.forEach { pt ->
             val x = (pt.position.coerceIn(0, 100) / 100f) * w
             drawLine(
-                color = pt.color,
+                color = Color(pt.color),
                 start = Offset(x, 0f),
                 end = Offset(x, h),
                 strokeWidth = (2f).dp.toPx(),
@@ -179,10 +180,9 @@ fun RingGauge(
     center: @Composable BoxScope.() -> Unit,
 ) {
     val sweep by animateFloatAsState(percent.coerceIn(0, 100).toFloat(), tween(500), label = "ring")
-    val stroke = strokeWidth.toPx()
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.matchParentSize()) {
-            val strokeSize = stroke
+            val strokeSize = strokeWidth.toPx()
             val inset = strokeSize / 2f
             val arcSize = Size(size.width - strokeSize, size.height - strokeSize)
             drawArc(

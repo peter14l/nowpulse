@@ -47,7 +47,7 @@ data class Prefs(
     val verboseLogging: Boolean = false,
 )
 
-class ModulePreferences(context: Context) {
+class ModulePreferences(private val context: Context) {
 
     private object K {
         val CHARGING_ENABLED = booleanPreferencesKey("charging_enabled")

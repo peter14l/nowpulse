@@ -1,6 +1,6 @@
 package com.nowpulse.app.module
 
-import android.content.BatteryManager
+import android.os.BatteryManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
