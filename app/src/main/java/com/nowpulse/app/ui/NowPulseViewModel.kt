@@ -97,4 +97,8 @@ class NowPulseViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refreshGithub() = container.pollGithubNow()
+
+    fun simulateBridgePill() {
+        (container.engines[ModuleId.BRIDGE] as? com.nowpulse.app.module.BridgeModuleEngine)?.simulateTestNotification()
+    }
 }

@@ -428,6 +428,19 @@ private fun BridgeConfig(prefs: Prefs, vm: NowPulseViewModel) {
             modifier = Modifier.fillMaxWidth(),
         )
     }
+
+    ConfigGroup("Pill Diagnostics") {
+        Text(
+            "Simulate a live WhatsApp message notification to immediately test Now Bar pill rendering and lock screen content protection.",
+            style = MaterialTheme.typography.bodySmall,
+            color = LocalNowPulsePalette.current.textSecondary,
+        )
+        GhostPillButton(
+            text = "Simulate Bridged Pill (Alice Demo)",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = { vm.simulateBridgePill() },
+        )
+    }
 }
 
 @Composable

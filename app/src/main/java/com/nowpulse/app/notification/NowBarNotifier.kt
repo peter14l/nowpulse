@@ -95,7 +95,7 @@ class NowBarNotifier(private val context: Context) {
             ModuleId.SOT -> NotificationCompat.CATEGORY_STATUS
             ModuleId.BLUETOOTH -> NotificationCompat.CATEGORY_STATUS
             ModuleId.GITHUB -> NotificationCompat.CATEGORY_EVENT
-            ModuleId.BRIDGE -> NotificationCompat.CATEGORY_EVENT
+            ModuleId.BRIDGE -> NotificationCompat.CATEGORY_STATUS
             ModuleId.TEST -> NotificationCompat.CATEGORY_STATUS
         }
 
@@ -109,21 +109,6 @@ class NowBarNotifier(private val context: Context) {
             .setContentText(subtitleOf(state))
             .setSubText(subTextOf(state))
             .setDeleteIntent(deleteIntent(state.id))
-
-        if (state.hideSensitive) {
-            builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            val publicSub = state.publicSubtitle ?: "New notification"
-            val publicNotif = baseBuilder(channelIdFor(state.id))
-                .setSmallIcon(R.drawable.ic_stat_nowpulse)
-                .setContentTitle(state.headline)
-                .setContentText(publicSub)
-                .setSubText(subTextOf(state))
-                .setShortCriticalText(shortTextOf(state))
-                .setColor(state.accent.toInt())
-                .setCategory(category)
-                .build()
-            builder.setPublicVersion(publicNotif)
-        }
 
         if (state.promoted) {
             builder.setRequestPromotedOngoing(true)
@@ -154,6 +139,27 @@ class NowBarNotifier(private val context: Context) {
             builder.setProgress(100, state.percent.coerceIn(0, 100), false)
         }
         builder.setStyle(style)
+
+        if (state.hideSensitive) {
+            builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            val publicSub = state.publicSubtitle ?: "New notification"
+            val publicBuilder = baseBuilder(channelIdFor(state.id))
+                .setOngoing(state.ongoing)
+                .setSilent(true)
+                .setOnlyAlertOnce(true)
+                .setCategory(category)
+                .setColor(state.accent.toInt())
+                .setContentTitle(state.headline)
+                .setContentText(publicSub)
+                .setSubText(subTextOf(state))
+                .setShortCriticalText(shortTextOf(state))
+                .setStyle(style)
+            if (state.promoted) {
+                publicBuilder.setRequestPromotedOngoing(true)
+                publicBuilder.setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            }
+            builder.setPublicVersion(publicBuilder.build())
+        }
 
         state.actions.forEachIndexed { index, action ->
             val pi = buttonIntent(state.id, action.id, state.id.ordinal * 100 + index, action.extraUrl)
@@ -246,7 +252,12 @@ class NowBarNotifier(private val context: Context) {
         }
         val raw = state.chipText.ifBlank { state.headline }
         val trimmed = raw.substringBefore('•').trim()
-        return (icon + trimmed).take(12)
+        val text = if (trimmed.startsWith(icon.trim()) || (state.id == ModuleId.BRIDGE && trimmed.isNotEmpty() && !trimmed[0].isLetterOrDigit())) {
+            trimmed
+        } else {
+            icon + trimmed
+        }
+        return text.take(12)
     }
 
     private fun openAppIntent(): PendingIntent {
@@ -279,10 +290,11 @@ class NowBarNotifier(private val context: Context) {
     }
 
     private fun deleteIntent(module: ModuleId): PendingIntent {
+        val action = if (module == ModuleId.BRIDGE) "dismiss_bridge" else NowPulseConst.BTN_USER_DISMISSED
         val intent = Intent(context, NowBarOrchestratorService::class.java).apply {
-            action = NowPulseConst.ACTION_BUTTON
+            this.action = NowPulseConst.ACTION_BUTTON
             putExtra(NowPulseConst.EXTRA_MODULE, module.key)
-            putExtra(NowPulseConst.EXTRA_ACTION, NowPulseConst.BTN_USER_DISMISSED)
+            putExtra(NowPulseConst.EXTRA_ACTION, action)
         }
         return PendingIntent.getService(
             context, module.ordinal * 100 + 999, intent,

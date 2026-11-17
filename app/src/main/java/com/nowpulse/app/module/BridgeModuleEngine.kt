@@ -96,9 +96,12 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         val extras = n.extras
 
         val title = (extras.getCharSequence(Notification.EXTRA_TITLE)
+            ?: extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)
             ?: extras.getCharSequence(Notification.EXTRA_TITLE_BIG))?.toString().orEmpty().trim()
         val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
-            ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty().trim()
+            ?: extras.getCharSequence(Notification.EXTRA_TEXT)
+            ?: extras.getCharSequence(Notification.EXTRA_SUB_TEXT)
+            ?: extras.getCharSequence(Notification.EXTRA_INFO_TEXT))?.toString().orEmpty().trim()
 
         val isOngoing = (n.flags and Notification.FLAG_ONGOING_EVENT) != 0
 
@@ -236,12 +239,38 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
             accent = NowColors.Violet,
             metrics = metrics,
             actions = actions,
-            ongoing = top.isOngoing,
+            ongoing = true,
             promoted = true,
             indeterminate = top.isIndeterminate,
             hideSensitive = shouldHideSensitive,
             publicSubtitle = publicSubtitle,
             updatedAt = System.currentTimeMillis(),
         )
+    }
+
+    /**
+     * Diagnostic helper allowing immediate verification of the Now Bar pill
+     * and lock screen masking directly from in-app settings.
+     */
+    fun simulateTestNotification(
+        appName: String = "WhatsApp",
+        title: String = "Alice",
+        text: String = "Hey, are you free tonight?",
+    ) {
+        if (!running) start()
+        val item = BridgedItem(
+            key = "simulated_test_${System.currentTimeMillis()}",
+            packageName = "com.whatsapp",
+            appName = appName,
+            title = title,
+            text = text,
+            isOngoing = true,
+            category = Notification.CATEGORY_MESSAGE,
+            progress = null,
+            isIndeterminate = false,
+            postTimeMs = System.currentTimeMillis(),
+        )
+        activeItems[item.key] = item
+        renderTopItem()
     }
 }

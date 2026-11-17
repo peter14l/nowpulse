@@ -153,14 +153,20 @@ class AppContainer private constructor(context: Context) {
         val module = ModuleId.from(moduleKey) ?: return
         if (action == null) return
         if (action == NowPulseConst.BTN_USER_DISMISSED || action == NowPulseConst.BTN_DISMISS) {
-            onUserDismissed(module)
+            if (module == ModuleId.BRIDGE) {
+                engines[ModuleId.BRIDGE]?.dispatch("dismiss_bridge")
+            } else {
+                onUserDismissed(module)
+            }
         } else {
             engines[module]?.dispatch(action)
         }
     }
 
     private fun onUserDismissed(module: ModuleId) {
-        _dismissed.update { it + module }
+        if (module != ModuleId.BRIDGE) {
+            _dismissed.update { it + module }
+        }
         engines[module]?.stop()
         notifier.dismiss(module)
         refreshServiceNotification()

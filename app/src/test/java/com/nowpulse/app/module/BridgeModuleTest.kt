@@ -14,10 +14,14 @@ class BridgeModuleTest {
             active = true,
             headline = "WhatsApp • Alice",
             subtitle = "Hey, are you free tonight?",
+            ongoing = true,
+            promoted = true,
             hideSensitive = true,
             publicSubtitle = "New message",
         )
 
+        assertTrue(state.ongoing)
+        assertTrue(state.promoted)
         assertTrue(state.hideSensitive)
         assertEquals("New message", state.publicSubtitle)
         assertEquals("WhatsApp • Alice", state.headline)

@@ -14,6 +14,16 @@ class NowBarNotificationListenerService : NotificationListenerService() {
     private fun bridgeEngine(): BridgeModuleEngine? =
         AppContainer.get(applicationContext).engines[ModuleId.BRIDGE] as? BridgeModuleEngine
 
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        runCatching {
+            val engine = bridgeEngine() ?: return
+            activeNotifications?.forEach { sbn ->
+                engine.onNotificationPosted(sbn)
+            }
+        }
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         sbn ?: return
         bridgeEngine()?.onNotificationPosted(sbn)
