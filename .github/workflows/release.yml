@@ -37,6 +37,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
 
       - name: Install Android SDK components
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
@@ -61,15 +63,16 @@ jobs:
           fi
 
       - name: Decode keystore
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
           # Decode the base64-encoded keystore to a temp file for reference.
           # app/build.gradle.kts also decodes KEYSTORE_BASE64 when provided, so the
           # environment variables exported in the build step are the source of truth.
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
-          echo "Keystore decoded to $RUNNER_TEMP/release.jks"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+            echo "Keystore decoded to $RUNNER_TEMP/release.jks"
+          fi
 
       - name: Build release
         env:
