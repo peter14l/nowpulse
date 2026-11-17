@@ -106,6 +106,7 @@ The GitHub REST client consumes the stored PAT to query workflow runs (e.g. `GET
 ## Testing and Build Notes
 
 - Unit tests: `./gradlew testDebugUnitTest`
-- CI build: `./gradlew testDebugUnitTest assembleDebug`
+- CI build: `./gradlew assembleRelease` (`.github/workflows/build.yml`)
+- CI tests: `./gradlew testDebugUnitTest` (`.github/workflows/test.yml`)
 - Release build: `./gradlew assembleRelease` with ABI splits (arm64-v8a, armeabi-v7a, x86_64, universal)
 - Release signing is driven by `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`; absent values fall back to debug signing (implemented in `app/build.gradle.kts`).

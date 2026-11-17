@@ -6,7 +6,7 @@
 [![Android API 36](https://img.shields.io/badge/Android-API%2036%20(Android%2016)-3DDC84?logo=android&logoColor=white)](https://developer.android.com/about/versions/16)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)](.github/workflows/ci.yml)
+[![Build](https://img.shields.io/badge/Build-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)](.github/workflows/build.yml)
 
 ## Overview
 
@@ -185,7 +185,8 @@ Release signing reads environment variables: `KEYSTORE_BASE64` (base64 of a `.jk
 
 | Workflow | Trigger | Purpose |
 | --- | --- | --- |
-| [CI](.github/workflows/ci.yml) | push to `main`, pull requests to `main`, manual dispatch | Runs `testDebugUnitTest` and `assembleDebug`, uploads debug APK artifacts |
+| [Build](.github/workflows/build.yml) | push to `main`, pull requests to `main`, manual dispatch | Runs `assembleRelease`, uploads split-ABI release APKs (arm64-v8a, armeabi-v7a, x86_64, universal) |
+| [Tests](.github/workflows/test.yml) | push to `main`, pull requests to `main`, manual dispatch | Runs `testDebugUnitTest` (JVM unit tests), uploads test reports |
 | [Release](.github/workflows/release.yml) | push tags `v*`, manual dispatch | Builds signed split-ABI release APKs, generates `SHA256SUMS.txt`, publishes a GitHub Release |
 
 The release workflow decodes `KEYSTORE_BASE64`, exports signing environment variables to Gradle, runs `assembleRelease`, computes SHA256 checksums for all release APKs, and publishes the four split/universal APKs plus `SHA256SUMS.txt` via [softprops/action-gh-release@v2](https://github.com/softprops/action-gh-release).
