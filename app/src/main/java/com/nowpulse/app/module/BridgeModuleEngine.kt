@@ -349,6 +349,7 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
             appIcon = item.smallIcon,
             appIconBitmap = item.appIconBitmap,
             packageName = item.packageName,
+            category = item.category ?: Notification.CATEGORY_MESSAGE,
             contentIntent = item.contentIntent,
             updatedAt = System.currentTimeMillis(),
         )

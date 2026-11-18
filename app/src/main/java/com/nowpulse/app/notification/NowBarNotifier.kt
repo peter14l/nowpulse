@@ -422,6 +422,7 @@ class NowBarNotifier(private val context: Context) {
 
         val appName = state.metrics.firstOrNull { it.label == "Source" }?.value ?: "Notification Relay"
         val effectivePackage = state.packageName ?: packageName
+        val effectiveCategory = state.category ?: NotificationCompat.CATEGORY_MESSAGE
 
         val clickIntent = state.contentIntent ?: openAppOrSourceIntent(effectivePackage)
 
@@ -429,7 +430,7 @@ class NowBarNotifier(private val context: Context) {
             .setOngoing(state.ongoing)
             .setSilent(true)
             .setOnlyAlertOnce(true)
-            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setCategory(effectiveCategory)
             .setColor(accentColor.toInt())
             .setContentTitle(state.headline)
             .setContentText(subtitleOf(state))
@@ -478,11 +479,18 @@ class NowBarNotifier(private val context: Context) {
 
         // 1. Bridge native quick actions from the originating app (e.g. Reply, Like, Mark as read)
         val compatActions = state.bridgedActions.take(2).map { bridgedAction ->
+            val isReply = bridgedAction.title.contains("reply", ignoreCase = true) || bridgedAction.remoteInputs.isNotEmpty()
+
             val actionBuilder = NotificationCompat.Action.Builder(
                 0, // 0 prevents foreign package Resources$NotFoundException in SystemUI
                 bridgedAction.title,
                 bridgedAction.actionIntent,
             )
+            // Explicitly set showsUserInterface = true so SystemUI never suppresses Reply on pills
+            actionBuilder.setShowsUserInterface(true)
+            if (isReply) {
+                actionBuilder.setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
+            }
 
             bridgedAction.remoteInputs.forEach { ri ->
                 val compatRemoteInput = CoreRemoteInput.Builder(ri.resultKey)
@@ -512,7 +520,7 @@ class NowBarNotifier(private val context: Context) {
                 .setOngoing(state.ongoing)
                 .setSilent(true)
                 .setOnlyAlertOnce(true)
-                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setCategory(effectiveCategory)
                 .setColor(accentColor.toInt())
                 .setContentTitle(state.headline)
                 .setContentText(publicSub)

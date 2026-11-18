@@ -84,6 +84,7 @@ data class ModuleUiState(
     val appIcon: Icon? = null,
     val appIconBitmap: Bitmap? = null,
     val packageName: String? = null,
+    val category: String? = null,
     val contentIntent: PendingIntent? = null,
     val updatedAt: Long = System.currentTimeMillis(),
 )
