@@ -140,6 +140,10 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
             ?: extras.getCharSequence(Notification.EXTRA_INFO_TEXT))?.toString().orEmpty().trim()
 
         val isOngoing = (n.flags and Notification.FLAG_ONGOING_EVENT) != 0
+        val isGroupSummary = (n.flags and Notification.FLAG_GROUP_SUMMARY) != 0
+
+        // Skip blank group summary containers from messaging/social apps if they have no actions
+        if (isGroupSummary && (n.actions == null || n.actions.isEmpty())) return
 
         // Skip blank non-ongoing notifications
         if (title.isBlank() && text.isBlank() && !isOngoing) return
@@ -160,16 +164,48 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         val smallIcon = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) n.smallIcon else null
         val notifId = generateNotifId(sbn.key)
 
-        val bridgedActions = n.actions?.mapNotNull { action ->
-            if (action == null || action.title.isNullOrBlank()) null
-            else BridgedAction(
-                title = action.title,
+        val rawActions = n.actions
+        val parsedActions = rawActions?.mapNotNull { action ->
+            if (action == null) return@mapNotNull null
+
+            val rawTitle = action.title?.toString()?.trim().orEmpty()
+            val hasRemoteInput = action.remoteInputs?.isNotEmpty() == true
+            val isReply = hasRemoteInput ||
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && action.semanticAction == Notification.Action.SEMANTIC_ACTION_REPLY)
+            val isLike = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && action.semanticAction == Notification.Action.SEMANTIC_ACTION_THUMBS_UP) ||
+                rawTitle.contains("like", ignoreCase = true) ||
+                rawTitle.contains("heart", ignoreCase = true) ||
+                rawTitle == "❤️" || rawTitle == "👍"
+
+            val resolvedTitle = when {
+                rawTitle.isNotBlank() -> rawTitle
+                isReply -> "Reply"
+                isLike -> "Like"
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && action.semanticAction == Notification.Action.SEMANTIC_ACTION_MARK_AS_READ -> "Mark as read"
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && action.semanticAction == Notification.Action.SEMANTIC_ACTION_DELETE -> "Delete"
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && action.semanticAction == Notification.Action.SEMANTIC_ACTION_ARCHIVE -> "Archive"
+                else -> if (sbn.packageName.contains("instagram", ignoreCase = true)) "Like" else "Action"
+            }
+
+            BridgedAction(
+                title = resolvedTitle,
                 actionIntent = action.actionIntent,
-                icon = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) action.getIcon() else null,
-                iconRes = action.icon,
+                icon = null, // Using 0 / null prevents foreign package Resources$NotFoundException in SystemUI
+                iconRes = 0,
                 remoteInputs = action.remoteInputs?.toList() ?: emptyList(),
             )
         } ?: emptyList()
+
+        // Prioritize Reply and Like actions so they never get displaced by secondary actions
+        val bridgedActions = parsedActions.sortedBy { action ->
+            val t = action.title.toString().lowercase()
+            when {
+                action.remoteInputs.isNotEmpty() || t.contains("reply") -> 0
+                t.contains("like") || t == "❤️" || t == "👍" -> 1
+                t.contains("read") -> 2
+                else -> 3
+            }
+        }
 
         val item = BridgedItem(
             key = sbn.key,
@@ -411,9 +447,12 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         )
         val replyIntent = contentIntent ?: fallbackIntent
         val markReadIntent = contentIntent ?: fallbackIntent
+        val isInstagram = packageName.contains("instagram", ignoreCase = true) || appName.contains("Instagram", ignoreCase = true)
+        val secondActionTitle = if (isInstagram) "Like" else "Mark as read"
+
         val simulatedActions = listOf(
             BridgedAction(title = "Reply", actionIntent = replyIntent),
-            BridgedAction(title = "Mark as read", actionIntent = markReadIntent),
+            BridgedAction(title = secondActionTitle, actionIntent = markReadIntent),
         )
 
         val item = BridgedItem(

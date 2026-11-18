@@ -512,6 +512,35 @@ class NowBarNotifier(private val context: Context) {
         }
         builder.setStyle(style)
 
+        // 1. Bridge native quick actions from the originating app (e.g. Reply, Like, Mark as read)
+        val compatActions = state.bridgedActions.take(2).map { bridgedAction ->
+            val actionBuilder = NotificationCompat.Action.Builder(
+                0, // 0 prevents foreign package Resources$NotFoundException in SystemUI
+                bridgedAction.title,
+                bridgedAction.actionIntent,
+            )
+
+            bridgedAction.remoteInputs.forEach { ri ->
+                val compatRemoteInput = CoreRemoteInput.Builder(ri.resultKey)
+                    .setLabel(ri.label)
+                    .setChoices(ri.choices)
+                    .setAllowFreeFormInput(ri.allowFreeFormInput)
+                    .addExtras(ri.extras)
+                    .build()
+                actionBuilder.addRemoteInput(compatRemoteInput)
+            }
+
+            actionBuilder.build()
+        }
+
+        compatActions.forEach { builder.addAction(it) }
+
+        // 2. Add NowPulse module actions (e.g. Dismiss)
+        state.actions.forEachIndexed { index, action ->
+            val pi = buttonIntent(state.id, action.id, notifId * 10 + index, action.extraUrl, bridgeKey)
+            builder.addAction(action.iconRes, action.label, pi)
+        }
+
         if (state.hideSensitive) {
             builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             val publicSub = state.publicSubtitle ?: "New notification"
@@ -553,42 +582,16 @@ class NowBarNotifier(private val context: Context) {
                 publicBuilder.setRequestPromotedOngoing(true)
                 publicBuilder.setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             }
+
+            // Also attach quick actions (Reply, Like, Dismiss) to the public version
+            // so they are fully accessible on lockscreen and Always On Display
+            compatActions.forEach { publicBuilder.addAction(it) }
+            state.actions.forEachIndexed { index, action ->
+                val pi = buttonIntent(state.id, action.id, notifId * 10 + index, action.extraUrl, bridgeKey)
+                publicBuilder.addAction(action.iconRes, action.label, pi)
+            }
+
             builder.setPublicVersion(publicBuilder.build())
-        }
-
-        // 1. Bridge native quick actions from the originating app (e.g. Reply, Like, Mark as read)
-        state.bridgedActions.take(2).forEach { bridgedAction ->
-            val actionIconCompat = bridgedAction.icon?.let { icon ->
-                runCatching {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        IconCompat.createFromIcon(context, icon)
-                    } else null
-                }.getOrNull()
-            }
-
-            val actionBuilder = if (actionIconCompat != null) {
-                NotificationCompat.Action.Builder(actionIconCompat, bridgedAction.title, bridgedAction.actionIntent)
-            } else {
-                NotificationCompat.Action.Builder(bridgedAction.iconRes, bridgedAction.title, bridgedAction.actionIntent)
-            }
-
-            bridgedAction.remoteInputs.forEach { ri ->
-                val compatRemoteInput = CoreRemoteInput.Builder(ri.resultKey)
-                    .setLabel(ri.label)
-                    .setChoices(ri.choices)
-                    .setAllowFreeFormInput(ri.allowFreeFormInput)
-                    .addExtras(ri.extras)
-                    .build()
-                actionBuilder.addRemoteInput(compatRemoteInput)
-            }
-
-            builder.addAction(actionBuilder.build())
-        }
-
-        // 2. Add NowPulse module actions (e.g. Dismiss)
-        state.actions.forEachIndexed { index, action ->
-            val pi = buttonIntent(state.id, action.id, notifId * 10 + index, action.extraUrl, bridgeKey)
-            builder.addAction(action.iconRes, action.label, pi)
         }
 
         return builder.build()

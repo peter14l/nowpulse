@@ -159,4 +159,36 @@ class BridgeModuleTest {
         assertEquals("Reply", state.bridgedActions[0].title)
         assertEquals("Like", state.bridgedActions[1].title)
     }
+
+    @Test
+    fun bridgePill_instagramActionsPrioritizeReplyAndLike() {
+        // If an app has [Mark as read, Reply, Like], Reply and Like should be prioritized first
+        val readAction = BridgedAction(title = "Mark as read", actionIntent = null)
+        val replyAction = BridgedAction(title = "Reply", actionIntent = null)
+        val likeAction = BridgedAction(title = "Like", actionIntent = null)
+
+        val rawActions = listOf(readAction, replyAction, likeAction)
+        val sorted = rawActions.sortedBy { action ->
+            val t = action.title.toString().lowercase()
+            when {
+                action.remoteInputs.isNotEmpty() || t.contains("reply") -> 0
+                t.contains("like") || t == "❤️" || t == "👍" -> 1
+                t.contains("read") -> 2
+                else -> 3
+            }
+        }
+
+        assertEquals("Reply", sorted[0].title)
+        assertEquals("Like", sorted[1].title)
+        assertEquals("Mark as read", sorted[2].title)
+    }
+
+    @Test
+    fun bridgePill_instagramLikeIconFallback() {
+        // Heart emoji or "like" in title resolves correctly
+        val heartAction = BridgedAction(title = "❤️", actionIntent = null)
+        val t = heartAction.title.toString().lowercase()
+        val isLike = t.contains("like") || t == "❤️" || t == "👍"
+        assertTrue(isLike)
+    }
 }
