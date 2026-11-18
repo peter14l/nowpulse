@@ -101,37 +101,36 @@ class BridgeModuleTest {
     }
 
     @Test
-    fun bridgePill_noProgressBarForMessagingApps() {
-        // Messaging apps like WhatsApp, Instagram, Telegram don't track progress
+    fun bridgePills_allPillsHaveNoProgressBar() {
+        // Notification pills never display progress bar lines (white line below content)
         val state = ModuleUiState(
             id = ModuleId.BRIDGE,
             active = true,
-            headline = "Instagram • user",
-            subtitle = "Liked your story",
+            headline = "Any App • Title",
+            subtitle = "Notification content",
             hasProgress = false,
             percent = 0,
             segments = emptyList(),
         )
 
-        assertFalse("Messaging notifications should not have progress tracking enabled", state.hasProgress)
+        assertFalse("All notification pills should have progress tracking disabled", state.hasProgress)
         assertEquals(0, state.percent)
         assertTrue(state.segments.isEmpty())
     }
 
     @Test
-    fun bridgePill_hasProgressBarForProgressActivities() {
-        // Delivery or ride tracking apps have active progress
+    fun coreModules_retainProgressBar() {
+        // Core utility modules like Charging or Steps track progress
         val state = ModuleUiState(
-            id = ModuleId.BRIDGE,
+            id = ModuleId.CHARGING,
             active = true,
-            headline = "Uber Eats • Delivery",
-            subtitle = "Driver approaching",
+            headline = "Charging",
             hasProgress = true,
             percent = 75,
             segments = listOf(NowBarSegment(75, 0xFF00C853L)),
         )
 
-        assertTrue("Delivery tracking notifications should have progress enabled", state.hasProgress)
+        assertTrue("Charging module should have progress enabled", state.hasProgress)
         assertEquals(75, state.percent)
         assertEquals(1, state.segments.size)
     }

@@ -306,17 +306,6 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         val chipTarget = if (item.title.isNotBlank()) item.title else item.appName
         val chipText = (glyph + chipTarget).take(12)
 
-        val isTrackingProgress = item.progress != null || item.isIndeterminate
-        val pct = item.progress ?: 0
-        val segments = if (isTrackingProgress && item.progress != null) {
-            listOf(
-                NowBarSegment(pct, pillColor),
-                NowBarSegment(100 - pct, NowColors.SurfaceMarker),
-            )
-        } else {
-            emptyList()
-        }
-
         val metrics = listOf(
             NowBarMetric("Source", item.appName),
             NowBarMetric(
@@ -345,16 +334,16 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
             headline = headline,
             chipText = chipText,
             subtitle = rawSubtitle,
-            percent = pct,
-            segments = segments,
+            percent = 0,
+            segments = emptyList(),
             accent = pillColor,
             metrics = metrics,
             actions = actions,
             bridgedActions = item.bridgedActions,
-            hasProgress = isTrackingProgress,
+            hasProgress = false,
             ongoing = true,
             promoted = true,
-            indeterminate = item.isIndeterminate,
+            indeterminate = false,
             hideSensitive = shouldHideSensitive,
             publicSubtitle = publicSubtitle,
             appIcon = item.smallIcon,
@@ -388,16 +377,16 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
 
         val headline = if (top.title.isNotBlank()) "${top.appName} • ${top.title}" else top.appName
         val subtitle = top.text.ifBlank { top.title }
-        val pct = top.progress ?: 100
 
         _state.value = _state.value.copy(
             active = true,
             headline = headline,
             subtitle = subtitle,
             chipText = top.appName.take(12),
-            percent = pct,
+            percent = 0,
             accent = pillColor,
-            segments = listOf(NowBarSegment(pct, pillColor)),
+            segments = emptyList(),
+            hasProgress = false,
             metrics = listOf(
                 NowBarMetric("Active Pills", "${activeItems.size} live"),
                 NowBarMetric("Latest", top.appName),

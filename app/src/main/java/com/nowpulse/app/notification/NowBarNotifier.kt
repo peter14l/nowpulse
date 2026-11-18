@@ -472,45 +472,9 @@ class NowBarNotifier(private val context: Context) {
         }
         builder.setShortCriticalText(shortTextOf(state))
 
-        val showProgress = state.hasProgress && (state.indeterminate || state.segments.isNotEmpty() || state.percent > 0)
-        val style: NotificationCompat.Style = if (showProgress) {
-            val progressStyle = NotificationCompat.ProgressStyle()
-            if (state.indeterminate) {
-                progressStyle.setProgressIndeterminate(true)
-                builder.setProgress(0, 0, true)
-            } else if (state.segments.isNotEmpty() || state.percent > 0) {
-                val styledSegments = if (isSystemPalette) {
-                    state.segments.map { seg ->
-                        if (seg.color == NowColors.SurfaceMarker) seg
-                        else seg.copy(color = accentColor)
-                    }
-                } else {
-                    state.segments
-                }
-                styledSegments.forEach { seg ->
-                    progressStyle.addProgressSegment(
-                        NotificationCompat.ProgressStyle.Segment(seg.weight).setColor(seg.color.toInt())
-                    )
-                }
-                val styledPoints = if (isSystemPalette) {
-                    state.points.map { pt -> pt.copy(color = accentColor) }
-                } else {
-                    state.points
-                }
-                styledPoints.forEach { pt ->
-                    progressStyle.addProgressPoint(
-                        NotificationCompat.ProgressStyle.Point(pt.position.coerceIn(0, 100))
-                            .setColor(pt.color.toInt())
-                    )
-                }
-                progressStyle.setProgress(state.percent.coerceIn(0, 100))
-                builder.setProgress(100, state.percent.coerceIn(0, 100), false)
-            }
-            progressStyle
-        } else {
-            NotificationCompat.BigTextStyle().bigText(subtitleOf(state))
-        }
-        builder.setStyle(style)
+        // Notification pills never display a progress bar line. Explicitly turn off progress.
+        builder.setProgress(0, 0, false)
+        builder.setStyle(NotificationCompat.BigTextStyle().bigText(subtitleOf(state)))
 
         // 1. Bridge native quick actions from the originating app (e.g. Reply, Like, Mark as read)
         val compatActions = state.bridgedActions.take(2).map { bridgedAction ->
@@ -544,11 +508,6 @@ class NowBarNotifier(private val context: Context) {
         if (state.hideSensitive) {
             builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             val publicSub = state.publicSubtitle ?: "New notification"
-            val publicStyle: NotificationCompat.Style = if (showProgress) {
-                style
-            } else {
-                NotificationCompat.BigTextStyle().bigText(publicSub)
-            }
             val publicBuilder = baseBuilder(channelIdFor(state.id))
                 .setOngoing(state.ongoing)
                 .setSilent(true)
@@ -560,7 +519,8 @@ class NowBarNotifier(private val context: Context) {
                 .setSubText(appName)
                 .setContentIntent(clickIntent)
                 .setShortCriticalText(shortTextOf(state))
-                .setStyle(publicStyle)
+                .setProgress(0, 0, false)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(publicSub))
 
             if (appIconCompat != null) {
                 publicBuilder.setSmallIcon(appIconCompat)
