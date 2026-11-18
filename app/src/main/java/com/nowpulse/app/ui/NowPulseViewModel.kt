@@ -98,7 +98,26 @@ class NowPulseViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refreshGithub() = container.pollGithubNow()
 
-    fun simulateBridgePill() {
-        (container.engines[ModuleId.BRIDGE] as? com.nowpulse.app.module.BridgeModuleEngine)?.simulateTestNotification()
+    fun simulateBridgePill(
+        appName: String = "WhatsApp",
+        title: String = "Alice",
+        text: String = "Hey, are you free tonight?",
+        packageName: String = "com.whatsapp",
+    ) {
+        (container.engines[ModuleId.BRIDGE] as? com.nowpulse.app.module.BridgeModuleEngine)?.simulateTestNotification(
+            appName = appName,
+            title = title,
+            text = text,
+            packageName = packageName,
+        )
+    }
+
+    fun simulateSpotifyPill() {
+        (container.engines[ModuleId.BRIDGE] as? com.nowpulse.app.module.BridgeModuleEngine)?.simulateTestNotification(
+            appName = "Spotify",
+            title = "Starboy • The Weeknd",
+            text = "Playing on Living Room Speaker",
+            packageName = "com.spotify.music",
+        )
     }
 }

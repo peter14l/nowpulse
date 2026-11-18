@@ -48,6 +48,7 @@ data class Prefs(
     val bridgeHideSensitive: Boolean = true,
     val bridgeWhitelistedPackages: String = "",
     // Misc
+    val coloredThemePalette: Boolean = false,
     val verboseLogging: Boolean = false,
 )
 
@@ -85,6 +86,7 @@ class ModulePreferences(private val context: Context) {
         val BRIDGE_HIDE_SENSITIVE = booleanPreferencesKey("bridge_hide_sensitive")
         val BRIDGE_PACKAGES = stringPreferencesKey("bridge_packages")
 
+        val COLORED_THEME_PALETTE = booleanPreferencesKey("colored_theme_palette")
         val VERBOSE = booleanPreferencesKey("verbose_logging")
     }
 
@@ -115,6 +117,7 @@ class ModulePreferences(private val context: Context) {
             bridgeEnabled = p[K.BRIDGE_ENABLED] ?: def.bridgeEnabled,
             bridgeHideSensitive = p[K.BRIDGE_HIDE_SENSITIVE] ?: def.bridgeHideSensitive,
             bridgeWhitelistedPackages = p[K.BRIDGE_PACKAGES] ?: def.bridgeWhitelistedPackages,
+            coloredThemePalette = p[K.COLORED_THEME_PALETTE] ?: def.coloredThemePalette,
             verboseLogging = p[K.VERBOSE] ?: def.verboseLogging,
         )
     }
@@ -154,6 +157,7 @@ class ModulePreferences(private val context: Context) {
         context.dataStore.edit { it[K.BRIDGE_PACKAGES] = v.take(500) }
     }
 
+    suspend fun setColoredThemePalette(v: Boolean) = editBool(K.COLORED_THEME_PALETTE, v)
     suspend fun setVerboseLogging(v: Boolean) = editBool(K.VERBOSE, v)
 
     private suspend fun editBool(key: Preferences.Key<Boolean>, v: Boolean) {

@@ -19,6 +19,7 @@ object NowPulseConst {
     const val EXTRA_MODULE = "nowpulse.extra.MODULE"
     const val EXTRA_ACTION = "nowpulse.extra.BUTTON"
     const val EXTRA_ENABLED = "nowpulse.extra.ENABLED"
+    const val EXTRA_BRIDGE_KEY = "nowpulse.extra.BRIDGE_KEY"
 
     // Engine button ids
     const val BTN_PAUSE = "pause"

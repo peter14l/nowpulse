@@ -87,7 +87,11 @@ class AppContainer private constructor(context: Context) {
             scope.launch {
                 engine.state.collect { state ->
                     _states.update { it + (engine.id to state) }
-                    if (engine.id !in _dismissed.value) notifier.render(state)
+                    if (engine.id !in _dismissed.value) {
+                        if (engine.id != ModuleId.BRIDGE) {
+                            notifier.render(state)
+                        }
+                    }
                     refreshServiceNotification()
                 }
             }
@@ -96,6 +100,7 @@ class AppContainer private constructor(context: Context) {
             prefs.data.collect { p ->
                 clearDismissedOnEnable(lastPrefs, p)
                 lastPrefs = p
+                notifier.updatePrefs(p)
                 reconcile(p)
             }
         }
@@ -149,12 +154,12 @@ class AppContainer private constructor(context: Context) {
     }
 
     /** Route a lock-screen / pill button action to the owning engine. */
-    fun dispatch(moduleKey: String?, action: String?) {
+    fun dispatch(moduleKey: String?, action: String?, bridgeKey: String? = null) {
         val module = ModuleId.from(moduleKey) ?: return
         if (action == null) return
-        if (action == NowPulseConst.BTN_USER_DISMISSED || action == NowPulseConst.BTN_DISMISS) {
+        if (action == NowPulseConst.BTN_USER_DISMISSED || action == NowPulseConst.BTN_DISMISS || action == "dismiss_bridge") {
             if (module == ModuleId.BRIDGE) {
-                engines[ModuleId.BRIDGE]?.dispatch("dismiss_bridge")
+                (engines[ModuleId.BRIDGE] as? BridgeModuleEngine)?.dismissItem(bridgeKey)
             } else {
                 onUserDismissed(module)
             }
@@ -220,7 +225,11 @@ class AppContainer private constructor(context: Context) {
         }
     }
 
-    fun activeCount(): Int = _states.value.values.count { it.active }
+    fun activeCount(): Int {
+        val standardCount = _states.value.filterKeys { it != ModuleId.BRIDGE }.values.count { it.active }
+        val bridgeCount = (engines[ModuleId.BRIDGE] as? BridgeModuleEngine)?.activeCount() ?: 0
+        return standardCount + bridgeCount
+    }
 
     private fun refreshServiceNotification() {
         notifier.postServiceNotification(activeCount())

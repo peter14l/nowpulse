@@ -429,17 +429,24 @@ private fun BridgeConfig(prefs: Prefs, vm: NowPulseViewModel) {
         )
     }
 
-    ConfigGroup("Pill Diagnostics") {
+    ConfigGroup("Pill Diagnostics & Multi-Pill") {
         Text(
-            "Simulate a live WhatsApp message notification to immediately test Now Bar pill rendering and lock screen content protection.",
+            "Simulate multiple simultaneous app notifications. Each notification appears as its own distinct pill with colors extracted from the app icon, or unified by the system theme palette.",
             style = MaterialTheme.typography.bodySmall,
             color = LocalNowPulsePalette.current.textSecondary,
         )
-        GhostPillButton(
-            text = "Simulate Bridged Pill (Alice Demo)",
-            modifier = Modifier.fillMaxWidth(),
-            onClick = { vm.simulateBridgePill() },
-        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GhostPillButton(
+                text = "WhatsApp Pill",
+                modifier = Modifier.weight(1f),
+                onClick = { vm.simulateBridgePill() },
+            )
+            GhostPillButton(
+                text = "Spotify Pill",
+                modifier = Modifier.weight(1f),
+                onClick = { vm.simulateSpotifyPill() },
+            )
+        }
     }
 }
 

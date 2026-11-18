@@ -13,9 +13,12 @@ import androidx.core.app.NotificationManagerCompat
 import com.nowpulse.app.MainActivity
 import com.nowpulse.app.NowPulseConst
 import com.nowpulse.app.R
+import com.nowpulse.app.data.prefs.Prefs
 import com.nowpulse.app.module.ModuleId
 import com.nowpulse.app.module.ModuleUiState
+import com.nowpulse.app.module.NowColors
 import com.nowpulse.app.service.NowBarOrchestratorService
+import com.nowpulse.app.util.ThemePaletteHelper
 
 /**
  * Builds and posts the Now Bar promoted-ongoing notifications.
@@ -35,6 +38,13 @@ import com.nowpulse.app.service.NowBarOrchestratorService
 class NowBarNotifier(private val context: Context) {
 
     private val manager = NotificationManagerCompat.from(context)
+
+    @Volatile
+    private var currentPrefs: Prefs = Prefs()
+
+    fun updatePrefs(prefs: Prefs) {
+        currentPrefs = prefs
+    }
 
     fun ensureChannels() {
         val channels = listOf(
@@ -99,12 +109,19 @@ class NowBarNotifier(private val context: Context) {
             ModuleId.TEST -> NotificationCompat.CATEGORY_STATUS
         }
 
+        val isSystemPalette = ThemePaletteHelper.isSystemPaletteActive(context, currentPrefs)
+        val accentColor = if (isSystemPalette) {
+            ThemePaletteHelper.getSystemThemeColor(context)
+        } else {
+            state.accent
+        }
+
         val builder = baseBuilder(channelIdFor(state.id))
             .setOngoing(state.ongoing)
             .setSilent(true)
             .setOnlyAlertOnce(true)
             .setCategory(category)
-            .setColor(state.accent.toInt())
+            .setColor(accentColor.toInt())
             .setContentTitle(state.headline)
             .setContentText(subtitleOf(state))
             .setSubText(subTextOf(state))
@@ -122,14 +139,27 @@ class NowBarNotifier(private val context: Context) {
             builder.setProgress(0, 0, true)
         } else {
             val segments = state.segments.ifEmpty {
-                listOf(com.nowpulse.app.module.NowBarSegment(100, state.accent))
+                listOf(com.nowpulse.app.module.NowBarSegment(100, accentColor))
             }
-            segments.forEach { seg ->
+            val styledSegments = if (isSystemPalette) {
+                segments.map { seg ->
+                    if (seg.color == NowColors.SurfaceMarker) seg
+                    else seg.copy(color = accentColor)
+                }
+            } else {
+                segments
+            }
+            styledSegments.forEach { seg ->
                 style.addProgressSegment(
                     NotificationCompat.ProgressStyle.Segment(seg.weight).setColor(seg.color.toInt())
                 )
             }
-            state.points.forEach { pt ->
+            val styledPoints = if (isSystemPalette) {
+                state.points.map { pt -> pt.copy(color = accentColor) }
+            } else {
+                state.points
+            }
+            styledPoints.forEach { pt ->
                 style.addProgressPoint(
                     NotificationCompat.ProgressStyle.Point(pt.position.coerceIn(0, 100))
                         .setColor(pt.color.toInt())
@@ -148,7 +178,7 @@ class NowBarNotifier(private val context: Context) {
                 .setSilent(true)
                 .setOnlyAlertOnce(true)
                 .setCategory(category)
-                .setColor(state.accent.toInt())
+                .setColor(accentColor.toInt())
                 .setContentTitle(state.headline)
                 .setContentText(publicSub)
                 .setSubText(subTextOf(state))
@@ -269,7 +299,13 @@ class NowBarNotifier(private val context: Context) {
         )
     }
 
-    private fun buttonIntent(module: ModuleId, action: String, requestCode: Int, extraUrl: String? = null): PendingIntent {
+    private fun buttonIntent(
+        module: ModuleId,
+        action: String,
+        requestCode: Int,
+        extraUrl: String? = null,
+        bridgeKey: String? = null,
+    ): PendingIntent {
         if (action == NowPulseConst.BTN_OPEN_LOGS && !extraUrl.isNullOrBlank()) {
             val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(extraUrl))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -282,6 +318,7 @@ class NowBarNotifier(private val context: Context) {
             this.action = NowPulseConst.ACTION_BUTTON
             putExtra(NowPulseConst.EXTRA_MODULE, module.key)
             putExtra(NowPulseConst.EXTRA_ACTION, action)
+            bridgeKey?.let { putExtra(NowPulseConst.EXTRA_BRIDGE_KEY, it) }
         }
         return PendingIntent.getService(
             context, requestCode, intent,
@@ -289,17 +326,156 @@ class NowBarNotifier(private val context: Context) {
         )
     }
 
-    private fun deleteIntent(module: ModuleId): PendingIntent {
+    private fun deleteIntent(module: ModuleId, bridgeKey: String? = null): PendingIntent {
         val action = if (module == ModuleId.BRIDGE) "dismiss_bridge" else NowPulseConst.BTN_USER_DISMISSED
         val intent = Intent(context, NowBarOrchestratorService::class.java).apply {
             this.action = NowPulseConst.ACTION_BUTTON
             putExtra(NowPulseConst.EXTRA_MODULE, module.key)
             putExtra(NowPulseConst.EXTRA_ACTION, action)
+            bridgeKey?.let { putExtra(NowPulseConst.EXTRA_BRIDGE_KEY, it) }
+        }
+        val requestCode = if (bridgeKey != null) {
+            20000 + (bridgeKey.hashCode() and 0x7FFFFFFF) % 50000
+        } else {
+            module.ordinal * 100 + 999
         }
         return PendingIntent.getService(
-            context, module.ordinal * 100 + 999, intent,
+            context, requestCode, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+    }
+
+    /**
+     * Renders an individual bridged notification as its own distinct Now Bar pill.
+     */
+    fun renderBridged(
+        bridgeKey: String,
+        notifId: Int,
+        state: ModuleUiState,
+        packageName: String? = null,
+    ) {
+        if (!state.active) {
+            dismissBridged(bridgeKey, notifId)
+            return
+        }
+        manager.notify("bridge_$bridgeKey", notifId, buildBridged(bridgeKey, notifId, state, packageName))
+    }
+
+    /**
+     * Dismisses an individual bridged notification pill by its unique tag and id.
+     */
+    fun dismissBridged(bridgeKey: String, notifId: Int) {
+        runCatching {
+            val clearPill = baseBuilder(channelIdFor(ModuleId.BRIDGE))
+                .setOngoing(false)
+                .setRequestPromotedOngoing(false)
+                .setContentTitle("Dismissing")
+                .setSmallIcon(R.drawable.ic_stat_nowpulse)
+                .build()
+            manager.notify("bridge_$bridgeKey", notifId, clearPill)
+        }
+        manager.cancel("bridge_$bridgeKey", notifId)
+    }
+
+    /**
+     * Builds an individual promoted notification for a bridged notification item.
+     */
+    fun buildBridged(
+        bridgeKey: String,
+        notifId: Int,
+        state: ModuleUiState,
+        packageName: String? = null,
+    ): Notification {
+        val isSystemPalette = ThemePaletteHelper.isSystemPaletteActive(context, currentPrefs)
+        val accentColor = if (isSystemPalette) {
+            ThemePaletteHelper.getSystemThemeColor(context)
+        } else {
+            state.accent
+        }
+
+        val appName = state.metrics.firstOrNull { it.label == "Source" }?.value ?: "Notification Relay"
+
+        val builder = baseBuilder(channelIdFor(state.id))
+            .setOngoing(state.ongoing)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setColor(accentColor.toInt())
+            .setContentTitle(state.headline)
+            .setContentText(subtitleOf(state))
+            .setSubText(appName)
+            .setDeleteIntent(deleteIntent(state.id, bridgeKey))
+
+        if (state.promoted) {
+            builder.setRequestPromotedOngoing(true)
+            builder.setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+        }
+        builder.setShortCriticalText(shortTextOf(state))
+
+        val style = NotificationCompat.ProgressStyle()
+        if (state.indeterminate) {
+            style.setProgressIndeterminate(true)
+            builder.setProgress(0, 0, true)
+        } else {
+            val segments = state.segments.ifEmpty {
+                listOf(com.nowpulse.app.module.NowBarSegment(100, accentColor))
+            }
+            val styledSegments = if (isSystemPalette) {
+                segments.map { seg ->
+                    if (seg.color == NowColors.SurfaceMarker) seg
+                    else seg.copy(color = accentColor)
+                }
+            } else {
+                segments
+            }
+            styledSegments.forEach { seg ->
+                style.addProgressSegment(
+                    NotificationCompat.ProgressStyle.Segment(seg.weight).setColor(seg.color.toInt())
+                )
+            }
+            val styledPoints = if (isSystemPalette) {
+                state.points.map { pt -> pt.copy(color = accentColor) }
+            } else {
+                state.points
+            }
+            styledPoints.forEach { pt ->
+                style.addProgressPoint(
+                    NotificationCompat.ProgressStyle.Point(pt.position.coerceIn(0, 100))
+                        .setColor(pt.color.toInt())
+                )
+            }
+            style.setProgress(state.percent.coerceIn(0, 100))
+            builder.setProgress(100, state.percent.coerceIn(0, 100), false)
+        }
+        builder.setStyle(style)
+
+        if (state.hideSensitive) {
+            builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            val publicSub = state.publicSubtitle ?: "New notification"
+            val publicBuilder = baseBuilder(channelIdFor(state.id))
+                .setOngoing(state.ongoing)
+                .setSilent(true)
+                .setOnlyAlertOnce(true)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setColor(accentColor.toInt())
+                .setContentTitle(state.headline)
+                .setContentText(publicSub)
+                .setSubText(appName)
+                .setShortCriticalText(shortTextOf(state))
+                .setStyle(style)
+            if (state.promoted) {
+                publicBuilder.setRequestPromotedOngoing(true)
+                publicBuilder.setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            }
+            builder.setPublicVersion(publicBuilder.build())
+        }
+
+        state.actions.forEachIndexed { index, action ->
+            val pi = buttonIntent(state.id, action.id, notifId * 10 + index, action.extraUrl, bridgeKey)
+            builder.addAction(action.iconRes, action.label, pi)
+        }
+
+        return builder.build()
     }
 
     companion object {

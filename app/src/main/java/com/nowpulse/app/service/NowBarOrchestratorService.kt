@@ -64,6 +64,7 @@ class NowBarOrchestratorService : Service() {
             NowPulseConst.ACTION_BUTTON -> container.dispatch(
                 intent.getStringExtra(NowPulseConst.EXTRA_MODULE),
                 intent.getStringExtra(NowPulseConst.EXTRA_ACTION),
+                intent.getStringExtra(NowPulseConst.EXTRA_BRIDGE_KEY),
             )
             NowPulseConst.ACTION_TEST_PILL -> container.sendTestPill()
             NowPulseConst.ACTION_POLL_GITHUB -> container.pollGithubNow()

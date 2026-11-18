@@ -261,6 +261,12 @@ fun SetupScreen(vm: NowPulseViewModel) {
                         icon = Icons.Filled.Bolt,
                     )
                     SettingToggleRow(
+                        title = "System Color Palette",
+                        subtitle = "Force all pills to follow the system theme color palette instead of app icon / module colors",
+                        checked = prefs.coloredThemePalette,
+                        onCheckedChange = { vm.run { vm.container.modulePreferences.setColoredThemePalette(it) } },
+                    )
+                    SettingToggleRow(
                         title = "Verbose debug logging",
                         subtitle = "Stream raw logcat telemetry for IPC events",
                         checked = prefs.verboseLogging,

@@ -4,6 +4,8 @@ import android.app.Notification
 import android.service.notification.StatusBarNotification
 import com.nowpulse.app.R
 import com.nowpulse.app.data.prefs.Prefs
+import com.nowpulse.app.util.AppIconColorExtractor
+import com.nowpulse.app.util.ThemePaletteHelper
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,7 +16,11 @@ import java.util.concurrent.ConcurrentHashMap
  * Module 7 — Notification Relay & Bridge.
  *
  * Mirrors incoming notifications and ongoing app activities (e.g. Media, Navigation,
- * Timers, Deliveries, Messages) into the Samsung One UI 9 Now Bar pill.
+ * Timers, Deliveries, Messages) into the Samsung One UI 9 / Android 16 Now Bar.
+ *
+ * Each notification is posted as an individual, distinct Now Bar pill with colors
+ * extracted dynamically from the originating application's icon. If the system colored
+ * theme palette is enabled, all pills seamlessly follow the system's dynamic palette.
  *
  * Includes strict lock screen privacy: sensitive message bodies and chat texts
  * are masked on the lock screen pill when [Prefs.bridgeHideSensitive] is enabled,
@@ -44,9 +50,13 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         val progress: Int?, // 0..100
         val isIndeterminate: Boolean,
         val postTimeMs: Long,
+        val iconColor: Long,
+        val notifId: Int,
     )
 
     override fun isRunning(): Boolean = running
+
+    fun activeCount(): Int = activeItems.size
 
     override fun start() {
         if (running) return
@@ -54,32 +64,44 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         prefsJob = ctx.scope.launch {
             ctx.prefs.data.collect { p ->
                 currentPrefs = p
-                // Re-render current active item if prefs change (e.g. toggling hide sensitive)
-                renderTopItem()
+                // Re-render all active items if prefs change (e.g. toggling system color palette or hide sensitive)
+                renderAllItems()
             }
         }
-        renderTopItem()
+        renderAllItems()
     }
 
     override fun stop() {
         running = false
         prefsJob?.cancel()
         prefsJob = null
+        activeItems.values.forEach { item ->
+            ctx.notifier.dismissBridged(item.key, item.notifId)
+        }
         activeItems.clear()
         _state.value = _state.value.copy(active = false)
     }
 
     override fun dispatch(actionId: String) {
         if (actionId == "dismiss_bridge") {
-            // Dismiss current top item
-            val topKey = activeItems.values.maxByOrNull { it.postTimeMs }?.key
-            if (topKey != null) {
-                activeItems.remove(topKey)
-            } else {
-                activeItems.clear()
-            }
-            renderTopItem()
+            dismissItem(null)
         }
+    }
+
+    /**
+     * Dismiss a specific bridged notification pill by its unique key, or top item if key is null.
+     */
+    fun dismissItem(bridgeKey: String?) {
+        val targetKey = bridgeKey ?: activeItems.values.maxByOrNull { it.postTimeMs }?.key
+        if (targetKey != null) {
+            val removed = activeItems.remove(targetKey)
+            if (removed != null) {
+                ctx.notifier.dismissBridged(removed.key, removed.notifId)
+            }
+        } else {
+            activeItems.clear()
+        }
+        updateAggregateState()
     }
 
     fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -119,6 +141,9 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
             pm.getApplicationLabel(ai).toString()
         }.getOrDefault(sbn.packageName.substringAfterLast('.'))
 
+        val iconColor = AppIconColorExtractor.extractColor(ctx.app, sbn.packageName)
+        val notifId = generateNotifId(sbn.key)
+
         val item = BridgedItem(
             key = sbn.key,
             packageName = sbn.packageName,
@@ -130,34 +155,52 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
             progress = progressPct,
             isIndeterminate = isIndeterminate,
             postTimeMs = sbn.postTime,
+            iconColor = iconColor,
+            notifId = notifId,
         )
 
         activeItems[sbn.key] = item
-        renderTopItem()
+        renderItem(item)
+        updateAggregateState()
     }
 
     fun onNotificationRemoved(sbn: StatusBarNotification) {
         if (!running) return
-        activeItems.remove(sbn.key)
-        renderTopItem()
+        val removed = activeItems.remove(sbn.key)
+        if (removed != null) {
+            ctx.notifier.dismissBridged(removed.key, removed.notifId)
+        }
+        updateAggregateState()
     }
 
-    private fun renderTopItem() {
+    private fun renderAllItems() {
+        if (!running) return
+        activeItems.values.forEach { item ->
+            renderItem(item)
+        }
+        updateAggregateState()
+    }
+
+    /**
+     * Renders an individual notification as its own distinct Now Bar pill.
+     */
+    private fun renderItem(item: BridgedItem) {
         if (!running) return
 
-        val top = activeItems.values.maxByOrNull { it.postTimeMs }
-        if (top == null) {
-            _state.value = _state.value.copy(active = false)
-            return
+        val isSystemPalette = ThemePaletteHelper.isSystemPaletteActive(ctx.app, currentPrefs)
+        val pillColor = if (isSystemPalette) {
+            ThemePaletteHelper.getSystemThemeColor(ctx.app)
+        } else {
+            item.iconColor
         }
 
-        val isSensitiveCategory = when (top.category) {
+        val isSensitiveCategory = when (item.category) {
             Notification.CATEGORY_MESSAGE,
             Notification.CATEGORY_EMAIL,
             Notification.CATEGORY_SOCIAL,
             Notification.CATEGORY_CALL -> true
             else -> {
-                val pkg = top.packageName.lowercase()
+                val pkg = item.packageName.lowercase()
                 pkg.contains("message") || pkg.contains("whatsapp") ||
                     pkg.contains("telegram") || pkg.contains("signal") ||
                     pkg.contains("mail") || pkg.contains("sms")
@@ -167,14 +210,14 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         val shouldHideSensitive = currentPrefs.bridgeHideSensitive && isSensitiveCategory
 
         val headline = when {
-            top.title.isNotBlank() && top.appName.isNotBlank() -> "${top.appName} • ${top.title}"
-            top.title.isNotBlank() -> top.title
-            else -> top.appName
+            item.title.isNotBlank() && item.appName.isNotBlank() -> "${item.appName} • ${item.title}"
+            item.title.isNotBlank() -> item.title
+            else -> item.appName
         }
 
         val rawSubtitle = when {
-            top.text.isNotBlank() -> top.text
-            top.title.isNotBlank() -> top.title
+            item.text.isNotBlank() -> item.text
+            item.title.isNotBlank() -> item.title
             else -> "Notification active"
         }
 
@@ -184,40 +227,40 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
             rawSubtitle
         }
 
-        val glyph = when (top.category) {
+        val glyph = when (item.category) {
             Notification.CATEGORY_MESSAGE, Notification.CATEGORY_EMAIL, Notification.CATEGORY_SOCIAL -> "💬 "
             Notification.CATEGORY_NAVIGATION -> "🧭 "
             Notification.CATEGORY_TRANSPORT -> "🚗 "
             Notification.CATEGORY_CALL -> "📞 "
             Notification.CATEGORY_PROGRESS, Notification.CATEGORY_STATUS -> "⏳ "
-            else -> if (top.isOngoing) "▶ " else "🔔 "
+            else -> if (item.isOngoing) "▶ " else "🔔 "
         }
 
-        val chipTarget = if (top.title.isNotBlank()) top.title else top.appName
+        val chipTarget = if (item.title.isNotBlank()) item.title else item.appName
         val chipText = (glyph + chipTarget).take(12)
 
-        val pct = top.progress ?: 100
-        val segments = if (top.progress != null) {
+        val pct = item.progress ?: 100
+        val segments = if (item.progress != null) {
             listOf(
-                NowBarSegment(pct, NowColors.Violet),
+                NowBarSegment(pct, pillColor),
                 NowBarSegment(100 - pct, NowColors.SurfaceMarker),
             )
         } else {
-            listOf(NowBarSegment(100, NowColors.Violet))
+            listOf(NowBarSegment(100, pillColor))
         }
 
         val metrics = listOf(
-            NowBarMetric("Source", top.appName),
+            NowBarMetric("Source", item.appName),
             NowBarMetric(
                 "Type",
-                when (top.category) {
+                when (item.category) {
                     Notification.CATEGORY_MESSAGE -> "Message"
                     Notification.CATEGORY_NAVIGATION -> "Turn Navigation"
                     Notification.CATEGORY_TRANSPORT -> "Ride / Delivery"
-                    else -> if (top.isOngoing) "Live Activity" else "Notification"
+                    else -> if (item.isOngoing) "Live Activity" else "Notification"
                 }
             ),
-            NowBarMetric("Relayed", "${activeItems.size} active"),
+            NowBarMetric("Active", "${activeItems.size} relayed"),
         )
 
         val actions = listOf(
@@ -228,7 +271,7 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
             )
         )
 
-        _state.value = ModuleUiState(
+        val itemState = ModuleUiState(
             id = id,
             active = true,
             headline = headline,
@@ -236,16 +279,62 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
             subtitle = rawSubtitle,
             percent = pct,
             segments = segments,
-            accent = NowColors.Violet,
+            accent = pillColor,
             metrics = metrics,
             actions = actions,
             ongoing = true,
             promoted = true,
-            indeterminate = top.isIndeterminate,
+            indeterminate = item.isIndeterminate,
             hideSensitive = shouldHideSensitive,
             publicSubtitle = publicSubtitle,
             updatedAt = System.currentTimeMillis(),
         )
+
+        ctx.notifier.renderBridged(item.key, item.notifId, itemState, item.packageName)
+    }
+
+    /**
+     * Updates the single aggregate state consumed by in-app cards and dashboard counters.
+     */
+    private fun updateAggregateState() {
+        if (!running) return
+
+        val top = activeItems.values.maxByOrNull { it.postTimeMs }
+        if (top == null) {
+            _state.value = _state.value.copy(active = false)
+            return
+        }
+
+        val isSystemPalette = ThemePaletteHelper.isSystemPaletteActive(ctx.app, currentPrefs)
+        val pillColor = if (isSystemPalette) {
+            ThemePaletteHelper.getSystemThemeColor(ctx.app)
+        } else {
+            top.iconColor
+        }
+
+        val headline = if (top.title.isNotBlank()) "${top.appName} • ${top.title}" else top.appName
+        val subtitle = top.text.ifBlank { top.title }
+        val pct = top.progress ?: 100
+
+        _state.value = _state.value.copy(
+            active = true,
+            headline = headline,
+            subtitle = subtitle,
+            chipText = top.appName.take(12),
+            percent = pct,
+            accent = pillColor,
+            segments = listOf(NowBarSegment(pct, pillColor)),
+            metrics = listOf(
+                NowBarMetric("Active Pills", "${activeItems.size} live"),
+                NowBarMetric("Latest", top.appName),
+            ),
+            updatedAt = System.currentTimeMillis(),
+        )
+    }
+
+    private fun generateNotifId(key: String): Int {
+        val hash = key.hashCode() and 0x7FFFFFFF
+        return 2000 + (hash % 900000)
     }
 
     /**
@@ -256,11 +345,16 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         appName: String = "WhatsApp",
         title: String = "Alice",
         text: String = "Hey, are you free tonight?",
+        packageName: String = "com.whatsapp",
     ) {
         if (!running) start()
+        val key = "simulated_${packageName}_${System.currentTimeMillis()}"
+        val iconColor = AppIconColorExtractor.extractColor(ctx.app, packageName)
+        val notifId = generateNotifId(key)
+
         val item = BridgedItem(
-            key = "simulated_test_${System.currentTimeMillis()}",
-            packageName = "com.whatsapp",
+            key = key,
+            packageName = packageName,
             appName = appName,
             title = title,
             text = text,
@@ -269,8 +363,11 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
             progress = null,
             isIndeterminate = false,
             postTimeMs = System.currentTimeMillis(),
+            iconColor = iconColor,
+            notifId = notifId,
         )
-        activeItems[item.key] = item
-        renderTopItem()
+        activeItems[key] = item
+        renderItem(item)
+        updateAggregateState()
     }
 }
