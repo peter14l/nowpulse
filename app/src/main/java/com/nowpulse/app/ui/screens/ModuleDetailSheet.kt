@@ -442,6 +442,11 @@ private fun BridgeConfig(prefs: Prefs, vm: NowPulseViewModel) {
                 onClick = { vm.simulateBridgePill() },
             )
             GhostPillButton(
+                text = "Instagram Pill",
+                modifier = Modifier.weight(1f),
+                onClick = { vm.simulateInstagramPill() },
+            )
+            GhostPillButton(
                 text = "Spotify Pill",
                 modifier = Modifier.weight(1f),
                 onClick = { vm.simulateSpotifyPill() },
