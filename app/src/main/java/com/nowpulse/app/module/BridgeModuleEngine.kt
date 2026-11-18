@@ -59,6 +59,7 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         val smallIcon: android.graphics.drawable.Icon? = null,
         val appIconBitmap: android.graphics.Bitmap? = null,
         val contentIntent: PendingIntent? = null,
+        val bridgedActions: List<BridgedAction> = emptyList(),
     )
 
     override fun isRunning(): Boolean = running
@@ -159,6 +160,17 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         val smallIcon = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) n.smallIcon else null
         val notifId = generateNotifId(sbn.key)
 
+        val bridgedActions = n.actions?.mapNotNull { action ->
+            if (action == null || action.title.isNullOrBlank()) null
+            else BridgedAction(
+                title = action.title,
+                actionIntent = action.actionIntent,
+                icon = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) action.getIcon() else null,
+                iconRes = action.icon,
+                remoteInputs = action.remoteInputs?.toList() ?: emptyList(),
+            )
+        } ?: emptyList()
+
         val item = BridgedItem(
             key = sbn.key,
             packageName = sbn.packageName,
@@ -175,6 +187,7 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
             smallIcon = smallIcon,
             appIconBitmap = appIconBitmap,
             contentIntent = n.contentIntent,
+            bridgedActions = bridgedActions,
         )
 
         activeItems[sbn.key] = item
@@ -257,8 +270,9 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         val chipTarget = if (item.title.isNotBlank()) item.title else item.appName
         val chipText = (glyph + chipTarget).take(12)
 
+        val isTrackingProgress = item.progress != null || item.isIndeterminate
         val pct = item.progress ?: 0
-        val segments = if (item.progress != null) {
+        val segments = if (isTrackingProgress && item.progress != null) {
             listOf(
                 NowBarSegment(pct, pillColor),
                 NowBarSegment(100 - pct, NowColors.SurfaceMarker),
@@ -300,6 +314,8 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
             accent = pillColor,
             metrics = metrics,
             actions = actions,
+            bridgedActions = item.bridgedActions,
+            hasProgress = isTrackingProgress,
             ongoing = true,
             promoted = true,
             indeterminate = item.isIndeterminate,
@@ -387,6 +403,19 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
             )
         }
 
+        val fallbackIntent = PendingIntent.getActivity(
+            ctx.app,
+            (packageName.hashCode() and 0x7FFFFFFF) % 50000 + 1,
+            android.content.Intent(ctx.app, com.nowpulse.app.MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val replyIntent = contentIntent ?: fallbackIntent
+        val markReadIntent = contentIntent ?: fallbackIntent
+        val simulatedActions = listOf(
+            BridgedAction(title = "Reply", actionIntent = replyIntent),
+            BridgedAction(title = "Mark as read", actionIntent = markReadIntent),
+        )
+
         val item = BridgedItem(
             key = key,
             packageName = packageName,
@@ -403,6 +432,7 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
             smallIcon = null,
             appIconBitmap = appIconBitmap,
             contentIntent = contentIntent,
+            bridgedActions = simulatedActions,
         )
         activeItems[key] = item
         renderItem(item)

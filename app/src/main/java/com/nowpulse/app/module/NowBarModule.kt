@@ -45,6 +45,15 @@ data class NowBarAction(
     val extraUrl: String? = null,
 )
 
+/** An action button extracted from an incoming bridged notification (e.g. Reply, Like, Mark as read). */
+data class BridgedAction(
+    val title: CharSequence,
+    val actionIntent: PendingIntent?,
+    val icon: android.graphics.drawable.Icon? = null,
+    val iconRes: Int = 0,
+    val remoteInputs: List<android.app.RemoteInput> = emptyList(),
+)
+
 /** A single key/value readout for the expanded Now Bar card. */
 data class NowBarMetric(val label: String, val value: String)
 
@@ -64,6 +73,8 @@ data class ModuleUiState(
     val accent: Long = 0xFF0381FE,
     val metrics: List<NowBarMetric> = emptyList(),
     val actions: List<NowBarAction> = emptyList(),
+    val bridgedActions: List<BridgedAction> = emptyList(),
+    val hasProgress: Boolean = (id != ModuleId.BRIDGE),
     val alert: String? = null,
     val ongoing: Boolean = true,
     val promoted: Boolean = true,

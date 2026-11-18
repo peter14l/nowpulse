@@ -10,6 +10,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.RemoteInput as CoreRemoteInput
 import androidx.core.graphics.drawable.IconCompat
 import com.nowpulse.app.MainActivity
 import com.nowpulse.app.NowPulseConst
@@ -135,43 +136,54 @@ class NowBarNotifier(private val context: Context) {
         }
         builder.setShortCriticalText(shortTextOf(state))
 
-        val style = NotificationCompat.ProgressStyle()
-        if (state.indeterminate) {
-            style.setProgressIndeterminate(true)
-            builder.setProgress(0, 0, true)
-        } else if (state.segments.isNotEmpty() || state.percent > 0) {
-            val styledSegments = if (isSystemPalette) {
-                state.segments.map { seg ->
-                    if (seg.color == NowColors.SurfaceMarker) seg
-                    else seg.copy(color = accentColor)
+        val showProgress = state.hasProgress && (state.indeterminate || state.segments.isNotEmpty() || state.percent > 0)
+        val style: NotificationCompat.Style = if (showProgress) {
+            val progressStyle = NotificationCompat.ProgressStyle()
+            if (state.indeterminate) {
+                progressStyle.setProgressIndeterminate(true)
+                builder.setProgress(0, 0, true)
+            } else if (state.segments.isNotEmpty() || state.percent > 0) {
+                val styledSegments = if (isSystemPalette) {
+                    state.segments.map { seg ->
+                        if (seg.color == NowColors.SurfaceMarker) seg
+                        else seg.copy(color = accentColor)
+                    }
+                } else {
+                    state.segments
                 }
-            } else {
-                state.segments
+                styledSegments.forEach { seg ->
+                    progressStyle.addProgressSegment(
+                        NotificationCompat.ProgressStyle.Segment(seg.weight).setColor(seg.color.toInt())
+                    )
+                }
+                val styledPoints = if (isSystemPalette) {
+                    state.points.map { pt -> pt.copy(color = accentColor) }
+                } else {
+                    state.points
+                }
+                styledPoints.forEach { pt ->
+                    progressStyle.addProgressPoint(
+                        NotificationCompat.ProgressStyle.Point(pt.position.coerceIn(0, 100))
+                            .setColor(pt.color.toInt())
+                    )
+                }
+                progressStyle.setProgress(state.percent.coerceIn(0, 100))
+                builder.setProgress(100, state.percent.coerceIn(0, 100), false)
             }
-            styledSegments.forEach { seg ->
-                style.addProgressSegment(
-                    NotificationCompat.ProgressStyle.Segment(seg.weight).setColor(seg.color.toInt())
-                )
-            }
-            val styledPoints = if (isSystemPalette) {
-                state.points.map { pt -> pt.copy(color = accentColor) }
-            } else {
-                state.points
-            }
-            styledPoints.forEach { pt ->
-                style.addProgressPoint(
-                    NotificationCompat.ProgressStyle.Point(pt.position.coerceIn(0, 100))
-                        .setColor(pt.color.toInt())
-                )
-            }
-            style.setProgress(state.percent.coerceIn(0, 100))
-            builder.setProgress(100, state.percent.coerceIn(0, 100), false)
+            progressStyle
+        } else {
+            NotificationCompat.BigTextStyle().bigText(subtitleOf(state))
         }
         builder.setStyle(style)
 
         if (state.hideSensitive) {
             builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             val publicSub = state.publicSubtitle ?: "New notification"
+            val publicStyle: NotificationCompat.Style = if (showProgress) {
+                style
+            } else {
+                NotificationCompat.BigTextStyle().bigText(publicSub)
+            }
             val publicBuilder = baseBuilder(channelIdFor(state.id))
                 .setOngoing(state.ongoing)
                 .setSilent(true)
@@ -182,7 +194,7 @@ class NowBarNotifier(private val context: Context) {
                 .setContentText(publicSub)
                 .setSubText(subTextOf(state))
                 .setShortCriticalText(shortTextOf(state))
-                .setStyle(style)
+                .setStyle(publicStyle)
             if (state.promoted) {
                 publicBuilder.setRequestPromotedOngoing(true)
                 publicBuilder.setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
@@ -460,43 +472,54 @@ class NowBarNotifier(private val context: Context) {
         }
         builder.setShortCriticalText(shortTextOf(state))
 
-        val style = NotificationCompat.ProgressStyle()
-        if (state.indeterminate) {
-            style.setProgressIndeterminate(true)
-            builder.setProgress(0, 0, true)
-        } else if (state.segments.isNotEmpty() || state.percent > 0) {
-            val styledSegments = if (isSystemPalette) {
-                state.segments.map { seg ->
-                    if (seg.color == NowColors.SurfaceMarker) seg
-                    else seg.copy(color = accentColor)
+        val showProgress = state.hasProgress && (state.indeterminate || state.segments.isNotEmpty() || state.percent > 0)
+        val style: NotificationCompat.Style = if (showProgress) {
+            val progressStyle = NotificationCompat.ProgressStyle()
+            if (state.indeterminate) {
+                progressStyle.setProgressIndeterminate(true)
+                builder.setProgress(0, 0, true)
+            } else if (state.segments.isNotEmpty() || state.percent > 0) {
+                val styledSegments = if (isSystemPalette) {
+                    state.segments.map { seg ->
+                        if (seg.color == NowColors.SurfaceMarker) seg
+                        else seg.copy(color = accentColor)
+                    }
+                } else {
+                    state.segments
                 }
-            } else {
-                state.segments
+                styledSegments.forEach { seg ->
+                    progressStyle.addProgressSegment(
+                        NotificationCompat.ProgressStyle.Segment(seg.weight).setColor(seg.color.toInt())
+                    )
+                }
+                val styledPoints = if (isSystemPalette) {
+                    state.points.map { pt -> pt.copy(color = accentColor) }
+                } else {
+                    state.points
+                }
+                styledPoints.forEach { pt ->
+                    progressStyle.addProgressPoint(
+                        NotificationCompat.ProgressStyle.Point(pt.position.coerceIn(0, 100))
+                            .setColor(pt.color.toInt())
+                    )
+                }
+                progressStyle.setProgress(state.percent.coerceIn(0, 100))
+                builder.setProgress(100, state.percent.coerceIn(0, 100), false)
             }
-            styledSegments.forEach { seg ->
-                style.addProgressSegment(
-                    NotificationCompat.ProgressStyle.Segment(seg.weight).setColor(seg.color.toInt())
-                )
-            }
-            val styledPoints = if (isSystemPalette) {
-                state.points.map { pt -> pt.copy(color = accentColor) }
-            } else {
-                state.points
-            }
-            styledPoints.forEach { pt ->
-                style.addProgressPoint(
-                    NotificationCompat.ProgressStyle.Point(pt.position.coerceIn(0, 100))
-                        .setColor(pt.color.toInt())
-                )
-            }
-            style.setProgress(state.percent.coerceIn(0, 100))
-            builder.setProgress(100, state.percent.coerceIn(0, 100), false)
+            progressStyle
+        } else {
+            NotificationCompat.BigTextStyle().bigText(subtitleOf(state))
         }
         builder.setStyle(style)
 
         if (state.hideSensitive) {
             builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             val publicSub = state.publicSubtitle ?: "New notification"
+            val publicStyle: NotificationCompat.Style = if (showProgress) {
+                style
+            } else {
+                NotificationCompat.BigTextStyle().bigText(publicSub)
+            }
             val publicBuilder = baseBuilder(channelIdFor(state.id))
                 .setOngoing(state.ongoing)
                 .setSilent(true)
@@ -508,7 +531,7 @@ class NowBarNotifier(private val context: Context) {
                 .setSubText(appName)
                 .setContentIntent(clickIntent)
                 .setShortCriticalText(shortTextOf(state))
-                .setStyle(style)
+                .setStyle(publicStyle)
 
             if (appIconCompat != null) {
                 publicBuilder.setSmallIcon(appIconCompat)
@@ -533,6 +556,36 @@ class NowBarNotifier(private val context: Context) {
             builder.setPublicVersion(publicBuilder.build())
         }
 
+        // 1. Bridge native quick actions from the originating app (e.g. Reply, Like, Mark as read)
+        state.bridgedActions.take(2).forEach { bridgedAction ->
+            val actionIconCompat = bridgedAction.icon?.let { icon ->
+                runCatching {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        IconCompat.createFromIcon(context, icon)
+                    } else null
+                }.getOrNull()
+            }
+
+            val actionBuilder = if (actionIconCompat != null) {
+                NotificationCompat.Action.Builder(actionIconCompat, bridgedAction.title, bridgedAction.actionIntent)
+            } else {
+                NotificationCompat.Action.Builder(bridgedAction.iconRes, bridgedAction.title, bridgedAction.actionIntent)
+            }
+
+            bridgedAction.remoteInputs.forEach { ri ->
+                val compatRemoteInput = CoreRemoteInput.Builder(ri.resultKey)
+                    .setLabel(ri.label)
+                    .setChoices(ri.choices)
+                    .setAllowFreeFormInput(ri.allowFreeFormInput)
+                    .addExtras(ri.extras)
+                    .build()
+                actionBuilder.addRemoteInput(compatRemoteInput)
+            }
+
+            builder.addAction(actionBuilder.build())
+        }
+
+        // 2. Add NowPulse module actions (e.g. Dismiss)
         state.actions.forEachIndexed { index, action ->
             val pi = buttonIntent(state.id, action.id, notifId * 10 + index, action.extraUrl, bridgeKey)
             builder.addAction(action.iconRes, action.label, pi)

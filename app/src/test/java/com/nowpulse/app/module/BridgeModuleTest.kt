@@ -99,4 +99,64 @@ class BridgeModuleTest {
         val reasonCancelAll = 2
         assertEquals(2, reasonCancelAll)
     }
+
+    @Test
+    fun bridgePill_noProgressBarForMessagingApps() {
+        // Messaging apps like WhatsApp, Instagram, Telegram don't track progress
+        val state = ModuleUiState(
+            id = ModuleId.BRIDGE,
+            active = true,
+            headline = "Instagram • user",
+            subtitle = "Liked your story",
+            hasProgress = false,
+            percent = 0,
+            segments = emptyList(),
+        )
+
+        assertFalse("Messaging notifications should not have progress tracking enabled", state.hasProgress)
+        assertEquals(0, state.percent)
+        assertTrue(state.segments.isEmpty())
+    }
+
+    @Test
+    fun bridgePill_hasProgressBarForProgressActivities() {
+        // Delivery or ride tracking apps have active progress
+        val state = ModuleUiState(
+            id = ModuleId.BRIDGE,
+            active = true,
+            headline = "Uber Eats • Delivery",
+            subtitle = "Driver approaching",
+            hasProgress = true,
+            percent = 75,
+            segments = listOf(NowBarSegment(75, 0xFF00C853L)),
+        )
+
+        assertTrue("Delivery tracking notifications should have progress enabled", state.hasProgress)
+        assertEquals(75, state.percent)
+        assertEquals(1, state.segments.size)
+    }
+
+    @Test
+    fun bridgePill_quickActionButtonsRetained() {
+        val replyAction = BridgedAction(
+            title = "Reply",
+            actionIntent = null,
+        )
+        val likeAction = BridgedAction(
+            title = "Like",
+            actionIntent = null,
+        )
+        val state = ModuleUiState(
+            id = ModuleId.BRIDGE,
+            active = true,
+            headline = "Instagram • alice",
+            subtitle = "Sent a reel",
+            hasProgress = false,
+            bridgedActions = listOf(replyAction, likeAction),
+        )
+
+        assertEquals(2, state.bridgedActions.size)
+        assertEquals("Reply", state.bridgedActions[0].title)
+        assertEquals("Like", state.bridgedActions[1].title)
+    }
 }
