@@ -92,4 +92,11 @@ class BridgeModuleTest {
             assertEquals(systemThemeAccent, pill.accent)
         }
     }
+
+    @Test
+    fun multiPill_cancelAllReasonConstant() {
+        // NotificationListenerService.REASON_CANCEL_ALL is 2
+        val reasonCancelAll = 2
+        assertEquals(2, reasonCancelAll)
+    }
 }

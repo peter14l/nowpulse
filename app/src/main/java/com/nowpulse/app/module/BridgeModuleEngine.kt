@@ -3,9 +3,11 @@ package com.nowpulse.app.module
 import android.app.Notification
 import android.app.PendingIntent
 import android.os.Build
+import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import com.nowpulse.app.R
 import com.nowpulse.app.data.prefs.Prefs
+import com.nowpulse.app.service.NowBarNotificationListenerService
 import com.nowpulse.app.util.AppIconColorExtractor
 import com.nowpulse.app.util.ThemePaletteHelper
 import kotlinx.coroutines.Job
@@ -95,6 +97,7 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
 
     /**
      * Dismiss a specific bridged notification pill by its unique key, or top item if key is null.
+     * Also cancels the respective notification from the system notification shade/panel.
      */
     fun dismissItem(bridgeKey: String?) {
         val targetKey = bridgeKey ?: activeItems.values.maxByOrNull { it.postTimeMs }?.key
@@ -102,8 +105,13 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
             val removed = activeItems.remove(targetKey)
             if (removed != null) {
                 ctx.notifier.dismissBridged(removed.key, removed.notifId)
+                NowBarNotificationListenerService.cancelNotificationByKey(removed.key)
             }
         } else {
+            activeItems.values.forEach { item ->
+                ctx.notifier.dismissBridged(item.key, item.notifId)
+                NowBarNotificationListenerService.cancelNotificationByKey(item.key)
+            }
             activeItems.clear()
         }
         updateAggregateState()
@@ -174,8 +182,12 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         updateAggregateState()
     }
 
-    fun onNotificationRemoved(sbn: StatusBarNotification) {
+    fun onNotificationRemoved(sbn: StatusBarNotification, reason: Int = -1) {
         if (!running) return
+        // Clearing all notifications shouldn't remove the pills unless they are explicitly dismissed
+        if (reason == NotificationListenerService.REASON_CANCEL_ALL) {
+            return
+        }
         val removed = activeItems.remove(sbn.key)
         if (removed != null) {
             ctx.notifier.dismissBridged(removed.key, removed.notifId)
