@@ -479,15 +479,17 @@ class NowBarNotifier(private val context: Context) {
 
         // 1. Bridge native quick actions from the originating app (e.g. Reply, Like, Mark as read)
         val compatActions = state.bridgedActions.take(2).map { bridgedAction ->
-            val isReply = bridgedAction.title.contains("reply", ignoreCase = true) || bridgedAction.remoteInputs.isNotEmpty()
+            val hasRemoteInput = bridgedAction.remoteInputs.isNotEmpty()
+            val isReply = bridgedAction.title.contains("reply", ignoreCase = true) || hasRemoteInput
 
             val actionBuilder = NotificationCompat.Action.Builder(
                 0, // 0 prevents foreign package Resources$NotFoundException in SystemUI
                 bridgedAction.title,
                 bridgedAction.actionIntent,
             )
-            // Explicitly set showsUserInterface = true so SystemUI never suppresses Reply on pills
-            actionBuilder.setShowsUserInterface(true)
+            // If the action has RemoteInput, showsUserInterface must be false so SystemUI opens the inline direct-reply text box.
+            // If it has no RemoteInput (e.g. Activity intent), showsUserInterface is true.
+            actionBuilder.setShowsUserInterface(!hasRemoteInput)
             if (isReply) {
                 actionBuilder.setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
             }

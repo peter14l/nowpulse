@@ -66,23 +66,22 @@ class SotModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         ctx.scope.launch {
             accumulatedOnMs = ctx.db.sotDao().byDate(today())?.screenOnMs ?: 0L
             val pm = ctx.app.getSystemService(Context.POWER_SERVICE) as PowerManager
-            if (pm.isInteractive) screenOnStart = System.currentTimeMillis()
+            val isScreenOn = pm.isInteractive
+            if (isScreenOn) screenOnStart = System.currentTimeMillis()
             val pct = currentBattery()
             batteryEnd = pct
             batteryStart = pct
-            ticker = launch {
-                while (running) {
-                    tick()
-                    delay(5_000)
-                }
+            if (isScreenOn) {
+                startTicker()
+            } else {
+                tick()
             }
-            tick()
         }
     }
 
     override fun stop() {
         running = false
-        ticker?.cancel()
+        stopTicker()
         persist()
         screenOnStart = null
         _state.value = _state.value.copy(active = false)
@@ -90,16 +89,38 @@ class SotModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
 
     override fun dispatch(actionId: String) {
         when (actionId) {
-            "screen_on" -> { if (running && screenOnStart == null) screenOnStart = System.currentTimeMillis() }
+            "screen_on" -> {
+                if (running) {
+                    if (screenOnStart == null) screenOnStart = System.currentTimeMillis()
+                    startTicker()
+                }
+            }
             "screen_off" -> {
                 if (running) {
                     screenOnStart?.let { accumulatedOnMs += System.currentTimeMillis() - it }
                     screenOnStart = null
                     persist()
+                    stopTicker()
                 }
             }
             else -> Unit
         }
+    }
+
+    private fun startTicker() {
+        stopTicker()
+        ticker = ctx.scope.launch {
+            while (running && screenOnStart != null) {
+                tick()
+                delay(5_000)
+            }
+        }
+        tick()
+    }
+
+    private fun stopTicker() {
+        ticker?.cancel()
+        ticker = null
     }
 
     private fun tick() {

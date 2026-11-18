@@ -203,7 +203,7 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         } ?: emptyList()
 
         // Prioritize Reply and Like actions so they never get displaced by secondary actions
-        val bridgedActions = parsedActions.sortedBy { action ->
+        val sortedActions = parsedActions.sortedBy { action ->
             val t = action.title.toString().lowercase()
             when {
                 action.remoteInputs.isNotEmpty() || t.contains("reply") -> 0
@@ -211,6 +211,32 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
                 t.contains("read") -> 2
                 else -> 3
             }
+        }
+
+        val hasReply = sortedActions.any { it.title.toString().contains("reply", ignoreCase = true) || it.remoteInputs.isNotEmpty() }
+        val isMessagingApp = n.category == Notification.CATEGORY_MESSAGE ||
+            sbn.packageName.contains("whatsapp", ignoreCase = true) ||
+            sbn.packageName.contains("instagram", ignoreCase = true) ||
+            sbn.packageName.contains("telegram", ignoreCase = true) ||
+            sbn.packageName.contains("signal", ignoreCase = true) ||
+            sbn.packageName.contains("discord", ignoreCase = true) ||
+            sbn.packageName.contains("slack", ignoreCase = true) ||
+            sbn.packageName.contains("messaging", ignoreCase = true)
+
+        val bridgedActions = if (!hasReply && isMessagingApp && n.contentIntent != null) {
+            // Instagram DMs and certain message notifications don't expose a native RemoteInput action in their status bar notification.
+            // Provide a synthesized Reply action mapped to the conversation intent so users can tap Reply and jump straight into the chat.
+            listOf(
+                BridgedAction(
+                    title = "Reply",
+                    actionIntent = n.contentIntent,
+                    icon = null,
+                    iconRes = 0,
+                    remoteInputs = emptyList(),
+                )
+            ) + sortedActions
+        } else {
+            sortedActions
         }
 
         val now = System.currentTimeMillis()

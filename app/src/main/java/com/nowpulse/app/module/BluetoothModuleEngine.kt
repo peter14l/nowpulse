@@ -96,9 +96,13 @@ class BluetoothModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine
         checkConnectedDevices()
         ticker = ctx.scope.launch {
             while (running) {
-                if (!connected) checkConnectedDevices()
-                refresh()
-                delay(10_000)
+                if (connected) {
+                    refresh()
+                    delay(30_000)
+                } else {
+                    checkConnectedDevices()
+                    delay(60_000)
+                }
             }
         }
         refresh()

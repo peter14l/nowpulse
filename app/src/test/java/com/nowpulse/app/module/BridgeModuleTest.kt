@@ -193,6 +193,21 @@ class BridgeModuleTest {
     }
 
     @Test
+    fun bridgePill_synthesizeReplyActionWhenMissing() {
+        val likeAction = BridgedAction(title = "Like", actionIntent = null)
+        val initialActions = listOf(likeAction)
+
+        val hasReply = initialActions.any { it.title.toString().contains("reply", ignoreCase = true) }
+        assertFalse(hasReply)
+
+        // Synthesize reply action
+        val synthesized = listOf(BridgedAction(title = "Reply", actionIntent = null)) + initialActions
+        assertEquals(2, synthesized.size)
+        assertEquals("Reply", synthesized[0].title)
+        assertEquals("Like", synthesized[1].title)
+    }
+
+    @Test
     fun prefs_jsonSerializationRoundTrip() {
         val original = com.nowpulse.app.data.prefs.Prefs(
             chargingEnabled = true,

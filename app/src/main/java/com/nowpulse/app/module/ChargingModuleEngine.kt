@@ -105,6 +105,7 @@ class ChargingModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine 
 
         if (!plugged) {
             _state.value = _state.value.copy(active = false)
+            stop()
             return
         }
         val rawCurrent = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
