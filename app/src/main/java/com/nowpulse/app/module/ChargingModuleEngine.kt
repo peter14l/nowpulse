@@ -135,6 +135,11 @@ class ChargingModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine 
         val alert = buildAlert(temp, pct, target)
         maybeAlert(temp, pct, target)
 
+        val cycleCount = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            // Android 14+ (API 34+) BatteryManager.BATTERY_PROPERTY_CYCLE_COUNT
+            bm.getIntProperty(7)
+        } else -1
+
         val chip = "${watts.roundToInt()}W  •  ${pct}%"
         val timeText = when {
             pct >= target -> "Target ${target}% reached"
@@ -144,14 +149,17 @@ class ChargingModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine 
         val headlineText = "$tier  •  ${"%.1f".format(watts)}W"
         val subtitle = "$timeText  •  ${temp.roundToInt()}°C  •  +$gain%"
 
-        val metrics = listOf(
-            NowBarMetric("Voltage", "${"%.1f".format(volts)} V"),
-            NowBarMetric("Current", "${milliAmps.roundToInt()} mA"),
-            NowBarMetric("Temp", "${"%.1f".format(temp)}°C"),
-            NowBarMetric("Peak", "${peakWattage.roundToInt()} W"),
-            NowBarMetric("Gain", "+$gain%"),
-            NowBarMetric("Elapsed", Fmt.hm(elapsedMin.toLong())),
-        )
+        val metrics = buildList {
+            add(NowBarMetric("Voltage", "${"%.1f".format(volts)} V"))
+            add(NowBarMetric("Current", "${milliAmps.roundToInt()} mA"))
+            add(NowBarMetric("Temp", "${"%.1f".format(temp)}°C"))
+            add(NowBarMetric("Peak", "${peakWattage.roundToInt()} W"))
+            add(NowBarMetric("Gain", "+$gain%"))
+            add(NowBarMetric("Elapsed", Fmt.hm(elapsedMin.toLong())))
+            if (cycleCount > 0) {
+                add(NowBarMetric("Cycles", "$cycleCount"))
+            }
+        }
 
         _state.value = ModuleUiState(
             id = id,

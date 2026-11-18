@@ -19,9 +19,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Check
+import com.nowpulse.app.ui.components.AppPickerSheet
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -241,7 +243,8 @@ private fun ChargingConfig(prefs: Prefs, vm: NowPulseViewModel) {
 
 @Composable
 private fun SotConfig(prefs: Prefs, vm: NowPulseViewModel) {
-    ConfigGroup("Screen-Time Budget") {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    ConfigGroup("Screen-Time Budget & Alerts") {
         LabeledSlider(
             label = "Daily Screen-Time Budget",
             valueText = "${prefs.sotBudgetMinutes / 60}h ${prefs.sotBudgetMinutes % 60}m",
@@ -249,6 +252,32 @@ private fun SotConfig(prefs: Prefs, vm: NowPulseViewModel) {
             range = 30f..720f,
             step = 15f,
             onValue = { vm.run { vm.container.modulePreferences.setSotBudget((it / 15f).toInt() * 15) } },
+        )
+        LabeledSlider(
+            label = "Continuous Screen Break Reminder",
+            valueText = if (prefs.sotContinuousAlertMinutes == 0) "Off" else "${prefs.sotContinuousAlertMinutes} min",
+            value = prefs.sotContinuousAlertMinutes.toFloat(),
+            range = 0f..120f,
+            step = 15f,
+            onValue = { vm.run { vm.container.modulePreferences.setSotContinuousAlert(it.toInt()) } },
+        )
+    }
+
+    ConfigGroup("Top App Telemetry Access") {
+        Text(
+            "Grant Android Usage Access to display today's most used application in your Now Bar pill.",
+            style = MaterialTheme.typography.bodySmall,
+            color = LocalNowPulsePalette.current.textSecondary,
+        )
+        GhostPillButton(
+            text = "Grant Usage Access Permission",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                val intent = Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+            },
         )
     }
 }
@@ -380,15 +409,40 @@ private fun GithubConfig(prefs: Prefs, vm: NowPulseViewModel) {
 @Composable
 private fun BridgeConfig(prefs: Prefs, vm: NowPulseViewModel) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var packagesInput by remember { mutableStateOf(prefs.bridgeWhitelistedPackages) }
+    var packagesInput by remember(prefs.bridgeWhitelistedPackages) { mutableStateOf(prefs.bridgeWhitelistedPackages) }
+    var showAppPicker by remember { mutableStateOf(false) }
 
-    ConfigGroup("Privacy & Lock Screen") {
+    if (showAppPicker) {
+        val initialSet = remember(packagesInput) {
+            if (packagesInput.isBlank()) emptySet()
+            else packagesInput.split(',').map { it.trim() }.filter { it.isNotBlank() }.toSet()
+        }
+        AppPickerSheet(
+            initialSelectedPackages = initialSet,
+            onDismiss = { showAppPicker = false },
+            onSave = { selectedSet ->
+                val joined = selectedSet.joinToString(", ")
+                packagesInput = joined
+                vm.run { vm.container.modulePreferences.setBridgeWhitelistedPackages(joined) }
+            },
+        )
+    }
+
+    ConfigGroup("Privacy & Debouncing") {
         SettingToggleRow(
             title = "Hide Sensitive Message Bodies",
             subtitle = "Replaces message and chat contents with 'New message' on the lock screen Now Bar pill.",
             checked = prefs.bridgeHideSensitive,
             onCheckedChange = { isChecked ->
                 vm.run { vm.container.modulePreferences.setBridgeHideSensitive(isChecked) }
+            },
+        )
+        SettingToggleRow(
+            title = "Anti-Flood Burst Debouncing",
+            subtitle = "Combines rapid chat messages within 4 seconds into a single grouped update (+X messages) to prevent lock screen jitter.",
+            checked = prefs.bridgeDebounceEnabled,
+            onCheckedChange = { isChecked ->
+                vm.run { vm.container.modulePreferences.setBridgeDebounceEnabled(isChecked) }
             },
         )
     }
@@ -413,9 +467,15 @@ private fun BridgeConfig(prefs: Prefs, vm: NowPulseViewModel) {
 
     ConfigGroup("App Whitelist Filter (Optional)") {
         Text(
-            "Leave blank to mirror all active notifications and ongoing activities, or enter comma-separated package names (e.g. com.whatsapp, com.spotify.music, com.google.android.apps.maps).",
+            "Select specific apps to mirror, or leave blank to mirror all active notifications and ongoing activities.",
             style = MaterialTheme.typography.bodySmall,
             color = LocalNowPulsePalette.current.textSecondary,
+        )
+        PrimaryPillButton(
+            text = if (packagesInput.isBlank()) "Choose Installed Apps (All allowed)" else "Choose Installed Apps (${packagesInput.split(',').size} selected)",
+            icon = Icons.Filled.Apps,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = { showAppPicker = true },
         )
         OutlinedTextField(
             value = packagesInput,

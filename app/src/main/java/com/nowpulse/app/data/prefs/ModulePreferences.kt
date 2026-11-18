@@ -30,6 +30,7 @@ data class Prefs(
     // SOT
     val sotEnabled: Boolean = false,
     val sotBudgetMinutes: Int = 240,
+    val sotContinuousAlertMinutes: Int = 0, // 0 = disabled, 45 = 45m, 60 = 60m
     // Pomodoro
     val pomodoroEnabled: Boolean = false,
     val pomodoroFocusMin: Int = 25,
@@ -47,6 +48,7 @@ data class Prefs(
     val bridgeEnabled: Boolean = false,
     val bridgeHideSensitive: Boolean = true,
     val bridgeWhitelistedPackages: String = "",
+    val bridgeDebounceEnabled: Boolean = true,
     // Misc
     val coloredThemePalette: Boolean = false,
     val verboseLogging: Boolean = false,
@@ -68,6 +70,7 @@ class ModulePreferences(private val context: Context) {
 
         val SOT_ENABLED = booleanPreferencesKey("sot_enabled")
         val SOT_BUDGET = intPreferencesKey("sot_budget")
+        val SOT_CONTINUOUS_ALERT = intPreferencesKey("sot_continuous_alert")
 
         val POMODORO_ENABLED = booleanPreferencesKey("pomodoro_enabled")
         val POMO_FOCUS = intPreferencesKey("pomodoro_focus")
@@ -85,6 +88,7 @@ class ModulePreferences(private val context: Context) {
         val BRIDGE_ENABLED = booleanPreferencesKey("bridge_enabled")
         val BRIDGE_HIDE_SENSITIVE = booleanPreferencesKey("bridge_hide_sensitive")
         val BRIDGE_PACKAGES = stringPreferencesKey("bridge_packages")
+        val BRIDGE_DEBOUNCE = booleanPreferencesKey("bridge_debounce")
 
         val COLORED_THEME_PALETTE = booleanPreferencesKey("colored_theme_palette")
         val VERBOSE = booleanPreferencesKey("verbose_logging")
@@ -104,6 +108,7 @@ class ModulePreferences(private val context: Context) {
             githubPollIdleSec = p[K.GITHUB_IDLE] ?: def.githubPollIdleSec,
             sotEnabled = p[K.SOT_ENABLED] ?: def.sotEnabled,
             sotBudgetMinutes = p[K.SOT_BUDGET] ?: def.sotBudgetMinutes,
+            sotContinuousAlertMinutes = p[K.SOT_CONTINUOUS_ALERT] ?: def.sotContinuousAlertMinutes,
             pomodoroEnabled = p[K.POMODORO_ENABLED] ?: def.pomodoroEnabled,
             pomodoroFocusMin = p[K.POMO_FOCUS] ?: def.pomodoroFocusMin,
             pomodoroShortMin = p[K.POMO_SHORT] ?: def.pomodoroShortMin,
@@ -117,6 +122,7 @@ class ModulePreferences(private val context: Context) {
             bridgeEnabled = p[K.BRIDGE_ENABLED] ?: def.bridgeEnabled,
             bridgeHideSensitive = p[K.BRIDGE_HIDE_SENSITIVE] ?: def.bridgeHideSensitive,
             bridgeWhitelistedPackages = p[K.BRIDGE_PACKAGES] ?: def.bridgeWhitelistedPackages,
+            bridgeDebounceEnabled = p[K.BRIDGE_DEBOUNCE] ?: def.bridgeDebounceEnabled,
             coloredThemePalette = p[K.COLORED_THEME_PALETTE] ?: def.coloredThemePalette,
             verboseLogging = p[K.VERBOSE] ?: def.verboseLogging,
         )
@@ -135,6 +141,7 @@ class ModulePreferences(private val context: Context) {
 
     suspend fun setSotEnabled(v: Boolean) = editBool(K.SOT_ENABLED, v)
     suspend fun setSotBudget(v: Int) = editInt(K.SOT_BUDGET, v.coerceIn(30, 960))
+    suspend fun setSotContinuousAlert(v: Int) = editInt(K.SOT_CONTINUOUS_ALERT, v.coerceIn(0, 180))
 
     suspend fun setPomodoroEnabled(v: Boolean) = editBool(K.POMODORO_ENABLED, v)
     suspend fun setPomodoroFocus(v: Int) = editInt(K.POMO_FOCUS, v.coerceIn(1, 120))
@@ -153,12 +160,48 @@ class ModulePreferences(private val context: Context) {
 
     suspend fun setBridgeEnabled(v: Boolean) = editBool(K.BRIDGE_ENABLED, v)
     suspend fun setBridgeHideSensitive(v: Boolean) = editBool(K.BRIDGE_HIDE_SENSITIVE, v)
+    suspend fun setBridgeDebounceEnabled(v: Boolean) = editBool(K.BRIDGE_DEBOUNCE, v)
     suspend fun setBridgeWhitelistedPackages(v: String) {
         context.dataStore.edit { it[K.BRIDGE_PACKAGES] = v.take(500) }
     }
 
     suspend fun setColoredThemePalette(v: Boolean) = editBool(K.COLORED_THEME_PALETTE, v)
     suspend fun setVerboseLogging(v: Boolean) = editBool(K.VERBOSE, v)
+
+    suspend fun importJson(jsonStr: String): Boolean = runCatching {
+        val imported = prefsFromJson(jsonStr)
+        context.dataStore.edit { p ->
+            p[K.CHARGING_ENABLED] = imported.chargingEnabled
+            p[K.CHARGING_TARGET] = imported.chargingTargetLimit
+            p[K.CHARGING_TEMP] = imported.chargingTempLimit
+            p[K.CHARGING_CHIME] = imported.chargingAlertChime
+            p[K.CHARGING_AUTOSTART] = imported.chargingAutoStart
+            p[K.CHARGING_UNIT_AUTO] = imported.chargingUnitAuto
+            p[K.GITHUB_ENABLED] = imported.githubEnabled
+            p[K.GITHUB_ACTIVE] = imported.githubPollActiveSec
+            p[K.GITHUB_IDLE] = imported.githubPollIdleSec
+            p[K.SOT_ENABLED] = imported.sotEnabled
+            p[K.SOT_BUDGET] = imported.sotBudgetMinutes
+            p[K.SOT_CONTINUOUS_ALERT] = imported.sotContinuousAlertMinutes
+            p[K.POMODORO_ENABLED] = imported.pomodoroEnabled
+            p[K.POMO_FOCUS] = imported.pomodoroFocusMin
+            p[K.POMO_SHORT] = imported.pomodoroShortMin
+            p[K.POMO_LONG] = imported.pomodoroLongMin
+            p[K.POMO_SESSIONS] = imported.pomodoroSessionsPerSet
+            p[K.POMO_TASK] = imported.pomodoroTaskLabel
+            p[K.BT_ENABLED] = imported.bluetoothEnabled
+            p[K.BT_RSSI] = imported.bluetoothAlertRssi
+            p[K.STEPS_ENABLED] = imported.stepsEnabled
+            p[K.STEPS_GOAL] = imported.stepsGoal
+            p[K.BRIDGE_ENABLED] = imported.bridgeEnabled
+            p[K.BRIDGE_HIDE_SENSITIVE] = imported.bridgeHideSensitive
+            p[K.BRIDGE_PACKAGES] = imported.bridgeWhitelistedPackages
+            p[K.BRIDGE_DEBOUNCE] = imported.bridgeDebounceEnabled
+            p[K.COLORED_THEME_PALETTE] = imported.coloredThemePalette
+            p[K.VERBOSE] = imported.verboseLogging
+        }
+        true
+    }.getOrDefault(false)
 
     private suspend fun editBool(key: Preferences.Key<Boolean>, v: Boolean) {
         context.dataStore.edit { it[key] = v }
@@ -167,4 +210,72 @@ class ModulePreferences(private val context: Context) {
     private suspend fun editInt(key: Preferences.Key<Int>, v: Int) {
         context.dataStore.edit { it[key] = v }
     }
+}
+
+fun Prefs.toJson(): String {
+    val obj = org.json.JSONObject()
+    obj.put("chargingEnabled", chargingEnabled)
+    obj.put("chargingTargetLimit", chargingTargetLimit)
+    obj.put("chargingTempLimit", chargingTempLimit)
+    obj.put("chargingAlertChime", chargingAlertChime)
+    obj.put("chargingAutoStart", chargingAutoStart)
+    obj.put("chargingUnitAuto", chargingUnitAuto)
+    obj.put("githubEnabled", githubEnabled)
+    obj.put("githubPollActiveSec", githubPollActiveSec)
+    obj.put("githubPollIdleSec", githubPollIdleSec)
+    obj.put("sotEnabled", sotEnabled)
+    obj.put("sotBudgetMinutes", sotBudgetMinutes)
+    obj.put("sotContinuousAlertMinutes", sotContinuousAlertMinutes)
+    obj.put("pomodoroEnabled", pomodoroEnabled)
+    obj.put("pomodoroFocusMin", pomodoroFocusMin)
+    obj.put("pomodoroShortMin", pomodoroShortMin)
+    obj.put("pomodoroLongMin", pomodoroLongMin)
+    obj.put("pomodoroSessionsPerSet", pomodoroSessionsPerSet)
+    obj.put("pomodoroTaskLabel", pomodoroTaskLabel)
+    obj.put("bluetoothEnabled", bluetoothEnabled)
+    obj.put("bluetoothAlertRssi", bluetoothAlertRssi)
+    obj.put("stepsEnabled", stepsEnabled)
+    obj.put("stepsGoal", stepsGoal)
+    obj.put("bridgeEnabled", bridgeEnabled)
+    obj.put("bridgeHideSensitive", bridgeHideSensitive)
+    obj.put("bridgeWhitelistedPackages", bridgeWhitelistedPackages)
+    obj.put("bridgeDebounceEnabled", bridgeDebounceEnabled)
+    obj.put("coloredThemePalette", coloredThemePalette)
+    obj.put("verboseLogging", verboseLogging)
+    return obj.toString(2)
+}
+
+fun prefsFromJson(jsonStr: String): Prefs {
+    val obj = org.json.JSONObject(jsonStr)
+    val def = Prefs()
+    return Prefs(
+        chargingEnabled = obj.optBoolean("chargingEnabled", def.chargingEnabled),
+        chargingTargetLimit = obj.optInt("chargingTargetLimit", def.chargingTargetLimit),
+        chargingTempLimit = obj.optInt("chargingTempLimit", def.chargingTempLimit),
+        chargingAlertChime = obj.optBoolean("chargingAlertChime", def.chargingAlertChime),
+        chargingAutoStart = obj.optBoolean("chargingAutoStart", def.chargingAutoStart),
+        chargingUnitAuto = obj.optBoolean("chargingUnitAuto", def.chargingUnitAuto),
+        githubEnabled = obj.optBoolean("githubEnabled", def.githubEnabled),
+        githubPollActiveSec = obj.optInt("githubPollActiveSec", def.githubPollActiveSec),
+        githubPollIdleSec = obj.optInt("githubPollIdleSec", def.githubPollIdleSec),
+        sotEnabled = obj.optBoolean("sotEnabled", def.sotEnabled),
+        sotBudgetMinutes = obj.optInt("sotBudgetMinutes", def.sotBudgetMinutes),
+        sotContinuousAlertMinutes = obj.optInt("sotContinuousAlertMinutes", def.sotContinuousAlertMinutes),
+        pomodoroEnabled = obj.optBoolean("pomodoroEnabled", def.pomodoroEnabled),
+        pomodoroFocusMin = obj.optInt("pomodoroFocusMin", def.pomodoroFocusMin),
+        pomodoroShortMin = obj.optInt("pomodoroShortMin", def.pomodoroShortMin),
+        pomodoroLongMin = obj.optInt("pomodoroLongMin", def.pomodoroLongMin),
+        pomodoroSessionsPerSet = obj.optInt("pomodoroSessionsPerSet", def.pomodoroSessionsPerSet),
+        pomodoroTaskLabel = obj.optString("pomodoroTaskLabel", def.pomodoroTaskLabel),
+        bluetoothEnabled = obj.optBoolean("bluetoothEnabled", def.bluetoothEnabled),
+        bluetoothAlertRssi = obj.optInt("bluetoothAlertRssi", def.bluetoothAlertRssi),
+        stepsEnabled = obj.optBoolean("stepsEnabled", def.stepsEnabled),
+        stepsGoal = obj.optInt("stepsGoal", def.stepsGoal),
+        bridgeEnabled = obj.optBoolean("bridgeEnabled", def.bridgeEnabled),
+        bridgeHideSensitive = obj.optBoolean("bridgeHideSensitive", def.bridgeHideSensitive),
+        bridgeWhitelistedPackages = obj.optString("bridgeWhitelistedPackages", def.bridgeWhitelistedPackages),
+        bridgeDebounceEnabled = obj.optBoolean("bridgeDebounceEnabled", def.bridgeDebounceEnabled),
+        coloredThemePalette = obj.optBoolean("coloredThemePalette", def.coloredThemePalette),
+        verboseLogging = obj.optBoolean("verboseLogging", def.verboseLogging),
+    )
 }

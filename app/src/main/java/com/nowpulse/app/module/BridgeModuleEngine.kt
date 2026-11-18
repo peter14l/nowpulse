@@ -42,6 +42,12 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
     private var currentPrefs: Prefs = Prefs()
 
     private val activeItems = ConcurrentHashMap<String, BridgedItem>()
+    private val burstTrackers = ConcurrentHashMap<String, BurstInfo>()
+
+    private data class BurstInfo(
+        var count: Int,
+        var lastTimeMs: Long,
+    )
 
     data class BridgedItem(
         val key: String,
@@ -207,12 +213,30 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
             }
         }
 
+        val now = System.currentTimeMillis()
+        val burstKey = "${sbn.packageName}_${title}"
+        val burstCount = if (currentPrefs.bridgeDebounceEnabled && !isOngoing) {
+            val tracker = burstTrackers.compute(burstKey) { _, existing ->
+                if (existing == null || now - existing.lastTimeMs > 4000L) {
+                    BurstInfo(count = 1, lastTimeMs = now)
+                } else {
+                    existing.count += 1
+                    existing.lastTimeMs = now
+                    existing
+                }
+            }
+            tracker?.count ?: 1
+        } else 1
+
+        val effectiveTitle = if (burstCount > 1) "$title (+${burstCount - 1})" else title
+        val effectiveText = if (burstCount > 1 && text.isNotBlank()) "$text • $burstCount messages" else text
+
         val item = BridgedItem(
             key = sbn.key,
             packageName = sbn.packageName,
             appName = appName,
-            title = title,
-            text = text,
+            title = effectiveTitle,
+            text = effectiveText,
             isOngoing = isOngoing,
             category = n.category,
             progress = progressPct,
@@ -240,6 +264,7 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         val removed = activeItems.remove(sbn.key)
         if (removed != null) {
             ctx.notifier.dismissBridged(removed.key, removed.notifId)
+            burstTrackers.remove("${removed.packageName}_${removed.title.substringBefore(" (+")}")
         }
         updateAggregateState()
     }

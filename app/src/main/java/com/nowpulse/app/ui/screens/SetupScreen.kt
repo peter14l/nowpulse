@@ -1,6 +1,8 @@
 package com.nowpulse.app.ui.screens
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -8,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import android.widget.Toast
 import androidx.compose.ui.text.font.FontWeight
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,8 +37,10 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeveloperMode
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +57,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.nowpulse.app.data.prefs.toJson
 import com.nowpulse.app.module.ModuleId
 import com.nowpulse.app.module.ModuleUiState
 import com.nowpulse.app.module.NowBarSegment
@@ -58,6 +65,7 @@ import com.nowpulse.app.ui.NowPulseViewModel
 import com.nowpulse.app.ui.components.GhostPillButton
 import com.nowpulse.app.ui.components.NowPulseCard
 import com.nowpulse.app.ui.components.PrimaryPillButton
+import kotlinx.coroutines.launch
 import com.nowpulse.app.ui.components.SettingToggleRow
 import com.nowpulse.app.ui.theme.LocalNowPulsePalette
 
@@ -272,6 +280,91 @@ fun SetupScreen(vm: NowPulseViewModel) {
                         checked = prefs.verboseLogging,
                         onCheckedChange = { vm.run { vm.container.modulePreferences.setVerboseLogging(it) } },
                     )
+                }
+            }
+        }
+
+        item {
+            var showImportDialog by remember { mutableStateOf(false) }
+            var importJsonText by remember { mutableStateOf("") }
+            val coroutineScope = rememberCoroutineScope()
+
+            if (showImportDialog) {
+                AlertDialog(
+                    onDismissRequest = { showImportDialog = false },
+                    title = { Text("Restore Configuration", fontWeight = FontWeight.Bold, color = palette.textPrimary) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                "Paste your exported configuration JSON below to restore preferences:",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.textSecondary,
+                            )
+                            OutlinedTextField(
+                                value = importJsonText,
+                                onValueChange = { importJsonText = it },
+                                placeholder = { Text("{\n  \"chargingEnabled\": true...\n}") },
+                                modifier = Modifier.fillMaxWidth().height(160.dp),
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        PrimaryPillButton(
+                            text = "Apply",
+                            onClick = {
+                                coroutineScope.launch {
+                                    val success = vm.container.modulePreferences.importJson(importJsonText)
+                                    showImportDialog = false
+                                    Toast.makeText(
+                                        context,
+                                        if (success) "Configuration restored successfully!" else "Invalid configuration JSON",
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            },
+                        )
+                    },
+                    dismissButton = {
+                        GhostPillButton(
+                            text = "Cancel",
+                            onClick = { showImportDialog = false },
+                        )
+                    },
+                )
+            }
+
+            NowPulseCard(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "BACKUP & RESTORE CONFIGURATION",
+                        style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                        color = palette.textTertiary,
+                    )
+                    Text(
+                        "Export your preferences to a JSON backup, or restore a previous configuration across device resets or ROM flashes.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary,
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GhostPillButton(
+                            text = "Export JSON",
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                val json = prefs.toJson()
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                clipboard?.setPrimaryClip(ClipData.newPlainText("NowPulse Config", json))
+                                Toast.makeText(context, "Configuration copied to clipboard!", Toast.LENGTH_SHORT).show()
+                            },
+                        )
+                        GhostPillButton(
+                            text = "Restore JSON",
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                importJsonText = ""
+                                showImportDialog = true
+                            },
+                        )
+                    }
                 }
             }
         }

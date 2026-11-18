@@ -124,11 +124,17 @@ class GithubModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
             else -> 100
         }
         val chip = when {
-            runningNow && total > 0 -> "CI: $done/$total"
-            runningNow -> "CI: …"
-            run.conclusion == "success" -> "Build ✓"
-            run.conclusion == "failure" -> "Build ✗"
+            runningNow && total > 0 -> "⏳ CI: $done/$total"
+            runningNow -> "⏳ Building…"
+            run.conclusion == "success" -> "✓ Passed"
+            run.conclusion == "failure" -> "✗ Failed"
             else -> run.status.replace('_', ' ')
+        }
+        val statusPrefix = when {
+            runningNow -> "⏳"
+            run.conclusion == "success" -> "✓"
+            run.conclusion == "failure" -> "✗"
+            else -> "•"
         }
         val message = run.displayTitle.take(48)
         val subtitle = buildString {
@@ -149,7 +155,7 @@ class GithubModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         _state.value = ModuleUiState(
             id = id,
             active = true,
-            headline = run.name.ifBlank { "GitHub Actions" },
+            headline = "$statusPrefix ${run.name.ifBlank { "GitHub Actions" }}",
             chipText = chip,
             subtitle = subtitle,
             percent = percent,

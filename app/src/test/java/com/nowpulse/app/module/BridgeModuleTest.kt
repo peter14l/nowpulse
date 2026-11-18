@@ -1,5 +1,6 @@
 package com.nowpulse.app.module
 
+import com.nowpulse.app.data.prefs.toJson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -189,5 +190,28 @@ class BridgeModuleTest {
         val t = heartAction.title.toString().lowercase()
         val isLike = t.contains("like") || t == "❤️" || t == "👍"
         assertTrue(isLike)
+    }
+
+    @Test
+    fun prefs_jsonSerializationRoundTrip() {
+        val original = com.nowpulse.app.data.prefs.Prefs(
+            chargingEnabled = true,
+            chargingTargetLimit = 85,
+            sotBudgetMinutes = 300,
+            sotContinuousAlertMinutes = 45,
+            bridgeEnabled = true,
+            bridgeWhitelistedPackages = "com.whatsapp, com.spotify.music",
+            bridgeDebounceEnabled = true,
+        )
+        val json = original.toJson()
+        val parsed = com.nowpulse.app.data.prefs.prefsFromJson(json)
+
+        assertEquals(original.chargingEnabled, parsed.chargingEnabled)
+        assertEquals(original.chargingTargetLimit, parsed.chargingTargetLimit)
+        assertEquals(original.sotBudgetMinutes, parsed.sotBudgetMinutes)
+        assertEquals(original.sotContinuousAlertMinutes, parsed.sotContinuousAlertMinutes)
+        assertEquals(original.bridgeEnabled, parsed.bridgeEnabled)
+        assertEquals(original.bridgeWhitelistedPackages, parsed.bridgeWhitelistedPackages)
+        assertEquals(original.bridgeDebounceEnabled, parsed.bridgeDebounceEnabled)
     }
 }

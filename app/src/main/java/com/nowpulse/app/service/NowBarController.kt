@@ -9,6 +9,8 @@ import com.nowpulse.app.NowPulseConst
 object NowBarController {
     fun start(context: Context) = dispatch(context, NowPulseConst.ACTION_START)
 
+    fun stop(context: Context) = dispatch(context, NowPulseConst.ACTION_STOP_ALL)
+
     fun send(context: Context, action: String) = dispatch(context, action)
 
     fun button(context: Context, moduleKey: String, action: String) =
