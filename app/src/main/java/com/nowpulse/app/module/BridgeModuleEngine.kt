@@ -1,6 +1,8 @@
 package com.nowpulse.app.module
 
 import android.app.Notification
+import android.app.PendingIntent
+import android.os.Build
 import android.service.notification.StatusBarNotification
 import com.nowpulse.app.R
 import com.nowpulse.app.data.prefs.Prefs
@@ -52,6 +54,9 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         val postTimeMs: Long,
         val iconColor: Long,
         val notifId: Int,
+        val smallIcon: android.graphics.drawable.Icon? = null,
+        val appIconBitmap: android.graphics.Bitmap? = null,
+        val contentIntent: PendingIntent? = null,
     )
 
     override fun isRunning(): Boolean = running
@@ -142,6 +147,8 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         }.getOrDefault(sbn.packageName.substringAfterLast('.'))
 
         val iconColor = AppIconColorExtractor.extractColor(ctx.app, sbn.packageName)
+        val appIconBitmap = AppIconColorExtractor.getAppIconBitmap(ctx.app, sbn.packageName)
+        val smallIcon = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) n.smallIcon else null
         val notifId = generateNotifId(sbn.key)
 
         val item = BridgedItem(
@@ -157,6 +164,9 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
             postTimeMs = sbn.postTime,
             iconColor = iconColor,
             notifId = notifId,
+            smallIcon = smallIcon,
+            appIconBitmap = appIconBitmap,
+            contentIntent = n.contentIntent,
         )
 
         activeItems[sbn.key] = item
@@ -209,11 +219,7 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
 
         val shouldHideSensitive = currentPrefs.bridgeHideSensitive && isSensitiveCategory
 
-        val headline = when {
-            item.title.isNotBlank() && item.appName.isNotBlank() -> "${item.appName} • ${item.title}"
-            item.title.isNotBlank() -> item.title
-            else -> item.appName
-        }
+        val headline = if (item.title.isNotBlank()) item.title else item.appName
 
         val rawSubtitle = when {
             item.text.isNotBlank() -> item.text
@@ -239,14 +245,14 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         val chipTarget = if (item.title.isNotBlank()) item.title else item.appName
         val chipText = (glyph + chipTarget).take(12)
 
-        val pct = item.progress ?: 100
+        val pct = item.progress ?: 0
         val segments = if (item.progress != null) {
             listOf(
                 NowBarSegment(pct, pillColor),
                 NowBarSegment(100 - pct, NowColors.SurfaceMarker),
             )
         } else {
-            listOf(NowBarSegment(100, pillColor))
+            emptyList()
         }
 
         val metrics = listOf(
@@ -267,7 +273,7 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
             NowBarAction(
                 id = "dismiss_bridge",
                 label = "Dismiss",
-                iconRes = R.drawable.ic_stat_nowpulse,
+                iconRes = R.drawable.ic_action_dismiss,
             )
         )
 
@@ -287,6 +293,10 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
             indeterminate = item.isIndeterminate,
             hideSensitive = shouldHideSensitive,
             publicSubtitle = publicSubtitle,
+            appIcon = item.smallIcon,
+            appIconBitmap = item.appIconBitmap,
+            packageName = item.packageName,
+            contentIntent = item.contentIntent,
             updatedAt = System.currentTimeMillis(),
         )
 
@@ -350,7 +360,20 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         if (!running) start()
         val key = "simulated_${packageName}_${System.currentTimeMillis()}"
         val iconColor = AppIconColorExtractor.extractColor(ctx.app, packageName)
+        val appIconBitmap = AppIconColorExtractor.getAppIconBitmap(ctx.app, packageName)
         val notifId = generateNotifId(key)
+
+        val launchIntent = ctx.app.packageManager.getLaunchIntentForPackage(packageName)?.apply {
+            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val contentIntent = launchIntent?.let {
+            PendingIntent.getActivity(
+                ctx.app,
+                (packageName.hashCode() and 0x7FFFFFFF) % 50000,
+                it,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
 
         val item = BridgedItem(
             key = key,
@@ -365,6 +388,9 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
             postTimeMs = System.currentTimeMillis(),
             iconColor = iconColor,
             notifId = notifId,
+            smallIcon = null,
+            appIconBitmap = appIconBitmap,
+            contentIntent = contentIntent,
         )
         activeItems[key] = item
         renderItem(item)

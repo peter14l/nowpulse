@@ -1,6 +1,9 @@
 package com.nowpulse.app.module
 
+import android.app.PendingIntent
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.drawable.Icon
 import com.nowpulse.app.data.db.NowPulseDatabase
 import com.nowpulse.app.data.github.GithubClient
 import com.nowpulse.app.data.prefs.ModulePreferences
@@ -67,6 +70,10 @@ data class ModuleUiState(
     val indeterminate: Boolean = false,
     val hideSensitive: Boolean = false,
     val publicSubtitle: String? = null,
+    val appIcon: Icon? = null,
+    val appIconBitmap: Bitmap? = null,
+    val packageName: String? = null,
+    val contentIntent: PendingIntent? = null,
     val updatedAt: Long = System.currentTimeMillis(),
 )
 

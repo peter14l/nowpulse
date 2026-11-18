@@ -10,6 +10,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 import com.nowpulse.app.MainActivity
 import com.nowpulse.app.NowPulseConst
 import com.nowpulse.app.R
@@ -18,6 +19,7 @@ import com.nowpulse.app.module.ModuleId
 import com.nowpulse.app.module.ModuleUiState
 import com.nowpulse.app.module.NowColors
 import com.nowpulse.app.service.NowBarOrchestratorService
+import com.nowpulse.app.util.AppIconColorExtractor
 import com.nowpulse.app.util.ThemePaletteHelper
 
 /**
@@ -137,17 +139,14 @@ class NowBarNotifier(private val context: Context) {
         if (state.indeterminate) {
             style.setProgressIndeterminate(true)
             builder.setProgress(0, 0, true)
-        } else {
-            val segments = state.segments.ifEmpty {
-                listOf(com.nowpulse.app.module.NowBarSegment(100, accentColor))
-            }
+        } else if (state.segments.isNotEmpty() || state.percent > 0) {
             val styledSegments = if (isSystemPalette) {
-                segments.map { seg ->
+                state.segments.map { seg ->
                     if (seg.color == NowColors.SurfaceMarker) seg
                     else seg.copy(color = accentColor)
                 }
             } else {
-                segments
+                state.segments
             }
             styledSegments.forEach { seg ->
                 style.addProgressSegment(
@@ -377,6 +376,22 @@ class NowBarNotifier(private val context: Context) {
         manager.cancel("bridge_$bridgeKey", notifId)
     }
 
+    private fun openAppOrSourceIntent(packageName: String?): PendingIntent {
+        if (!packageName.isNullOrBlank()) {
+            val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)
+            if (launchIntent != null) {
+                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                return PendingIntent.getActivity(
+                    context,
+                    (packageName.hashCode() and 0x7FFFFFFF) % 50000,
+                    launchIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+            }
+        }
+        return openAppIntent()
+    }
+
     /**
      * Builds an individual promoted notification for a bridged notification item.
      */
@@ -394,6 +409,9 @@ class NowBarNotifier(private val context: Context) {
         }
 
         val appName = state.metrics.firstOrNull { it.label == "Source" }?.value ?: "Notification Relay"
+        val effectivePackage = state.packageName ?: packageName
+
+        val clickIntent = state.contentIntent ?: openAppOrSourceIntent(effectivePackage)
 
         val builder = baseBuilder(channelIdFor(state.id))
             .setOngoing(state.ongoing)
@@ -404,7 +422,37 @@ class NowBarNotifier(private val context: Context) {
             .setContentTitle(state.headline)
             .setContentText(subtitleOf(state))
             .setSubText(appName)
+            .setContentIntent(clickIntent)
             .setDeleteIntent(deleteIntent(state.id, bridgeKey))
+
+        // Set the notification app's logo for both small icon and large icon
+        val appIconCompat = state.appIcon?.let { icon ->
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    IconCompat.createFromIcon(context, icon)
+                } else null
+            }.getOrNull()
+        }
+
+        val appIconBitmap = state.appIconBitmap ?: effectivePackage?.let { pkg ->
+            AppIconColorExtractor.getAppIconBitmap(context, pkg)
+        }
+
+        if (appIconCompat != null) {
+            builder.setSmallIcon(appIconCompat)
+        } else if (appIconBitmap != null) {
+            runCatching {
+                builder.setSmallIcon(IconCompat.createWithBitmap(appIconBitmap))
+            }.onFailure {
+                builder.setSmallIcon(R.drawable.ic_stat_nowpulse)
+            }
+        } else {
+            builder.setSmallIcon(R.drawable.ic_stat_nowpulse)
+        }
+
+        if (appIconBitmap != null) {
+            builder.setLargeIcon(appIconBitmap)
+        }
 
         if (state.promoted) {
             builder.setRequestPromotedOngoing(true)
@@ -416,17 +464,14 @@ class NowBarNotifier(private val context: Context) {
         if (state.indeterminate) {
             style.setProgressIndeterminate(true)
             builder.setProgress(0, 0, true)
-        } else {
-            val segments = state.segments.ifEmpty {
-                listOf(com.nowpulse.app.module.NowBarSegment(100, accentColor))
-            }
+        } else if (state.segments.isNotEmpty() || state.percent > 0) {
             val styledSegments = if (isSystemPalette) {
-                segments.map { seg ->
+                state.segments.map { seg ->
                     if (seg.color == NowColors.SurfaceMarker) seg
                     else seg.copy(color = accentColor)
                 }
             } else {
-                segments
+                state.segments
             }
             styledSegments.forEach { seg ->
                 style.addProgressSegment(
@@ -461,8 +506,26 @@ class NowBarNotifier(private val context: Context) {
                 .setContentTitle(state.headline)
                 .setContentText(publicSub)
                 .setSubText(appName)
+                .setContentIntent(clickIntent)
                 .setShortCriticalText(shortTextOf(state))
                 .setStyle(style)
+
+            if (appIconCompat != null) {
+                publicBuilder.setSmallIcon(appIconCompat)
+            } else if (appIconBitmap != null) {
+                runCatching {
+                    publicBuilder.setSmallIcon(IconCompat.createWithBitmap(appIconBitmap))
+                }.onFailure {
+                    publicBuilder.setSmallIcon(R.drawable.ic_stat_nowpulse)
+                }
+            } else {
+                publicBuilder.setSmallIcon(R.drawable.ic_stat_nowpulse)
+            }
+
+            if (appIconBitmap != null) {
+                publicBuilder.setLargeIcon(appIconBitmap)
+            }
+
             if (state.promoted) {
                 publicBuilder.setRequestPromotedOngoing(true)
                 publicBuilder.setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)

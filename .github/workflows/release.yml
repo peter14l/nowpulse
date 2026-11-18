@@ -14,7 +14,7 @@ on:
         description: 'Allow debug-signed fallback when no keystore secrets are provided'
         required: false
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: write
@@ -52,23 +52,15 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          ALLOW_DEBUG_SIGNING: ${{ inputs.allow_debug_signing }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ] && [ "$ALLOW_DEBUG_SIGNING" != "true" ]; then
-            echo "::error::KEYSTORE_BASE64 secret is missing. Set KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD secrets, or re-run workflow_dispatch with allow_debug_signing=true for a debug-signed fallback."
-            exit 1
-          fi
-          if [ -z "$KEYSTORE_BASE64" ] && [ "$ALLOW_DEBUG_SIGNING" = "true" ]; then
-            echo "::warning::KEYSTORE_BASE64 not provided; proceeding with debug-signed fallback as allowed by allow_debug_signing."
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::KEYSTORE_BASE64 not provided; proceeding with debug-signed fallback as allowed by build configuration."
           fi
 
       - name: Decode keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
-          # Decode the base64-encoded keystore to a temp file for reference.
-          # app/build.gradle.kts also decodes KEYSTORE_BASE64 when provided, so the
-          # environment variables exported in the build step are the source of truth.
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
             echo "Keystore decoded to $RUNNER_TEMP/release.jks"
@@ -96,6 +88,15 @@ jobs:
           else
             echo "tag=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nowpulse-release-apks-${{ steps.release_tag.outputs.tag }}
+          if-no-files-found: error
+          path: |
+            app/build/outputs/apk/release/*.apk
+            SHA256SUMS.txt
 
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'

@@ -43,7 +43,7 @@ object AppIconColorExtractor {
             lower.contains("telegram") -> 0xFF2AABEEL // Telegram Cyan
             lower.contains("youtube") -> 0xFFFF0000L  // YouTube Red
             lower.contains("maps") -> 0xFF34A853L     // Google Maps Green
-            lower.contains("gmail") || lower.contains("mail") -> 0xFFEA4335L // Gmail Red
+            lower.contains("gmail") || lower.contains("mail") || lower.contains(".gm") -> 0xFFEA4335L // Gmail Red
             lower.contains("slack") -> 0xFF4A154BL    // Slack Aubergine
             lower.contains("twitter") || lower.contains("x.android") -> 0xFF1DA1F2L // Twitter Blue
             lower.contains("instagram") -> 0xFFE1306CL // Instagram Pink/Purple
@@ -120,7 +120,7 @@ object AppIconColorExtractor {
         }
     }
 
-    private fun drawableToBitmap(drawable: Drawable, width: Int, height: Int): Bitmap? {
+    fun drawableToBitmap(drawable: Drawable, width: Int = 96, height: Int = 96): Bitmap? {
         return runCatching {
             if (drawable is BitmapDrawable && drawable.bitmap != null) {
                 val orig = drawable.bitmap
@@ -133,6 +133,18 @@ object AppIconColorExtractor {
                 drawable.draw(canvas)
                 bitmap
             }
+        }.getOrNull()
+    }
+
+    /**
+     * Retrieves the application icon as a Bitmap for notification large/small icons.
+     */
+    fun getAppIconBitmap(context: Context, packageName: String, size: Int = 96): Bitmap? {
+        return runCatching {
+            val pm = context.packageManager
+            val appInfo = pm.getApplicationInfo(packageName, 0)
+            val iconDrawable = pm.getApplicationIcon(appInfo)
+            drawableToBitmap(iconDrawable, size, size)
         }.getOrNull()
     }
 

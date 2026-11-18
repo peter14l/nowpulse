@@ -75,7 +75,7 @@ flowchart TB
     Notifier --> Android
 ```
 
-## The 6 Now Bar Modules
+## The 7 Now Bar Modules
 
 ### 1. Smart Charging & Thermal Dashboard
 
@@ -131,6 +131,17 @@ Monitors daily activity progress and walking cadence.
 - **Configuration:** daily target (default 10,000).
 - **Behavior:** uses `TYPE_STEP_COUNTER`, reports cadence (steps/min) and distance (km).
 
+### 7. Notification Relay & Multi-Pill Bridge
+
+Mirrors incoming notifications and ongoing activities (e.g., messaging, media, navigation, delivery updates) directly into the Samsung Now Bar and lock screen.
+
+- **Per-Notification Multi-Pill Rendering:** Every incoming notification from any application is presented as its own distinct Now Bar pill with its own lifecycle, rather than collapsing multiple notifications under a single pill.
+- **Dynamic App Icon Color Extraction:** The pill accent and progress tracks automatically extract the brand color from the originating application's icon (e.g. WhatsApp green, Spotify green, Telegram blue) using HSV quantization.
+- **System Theme Palette Synchronization:** When Samsung One UI Wallpaper Color Palette or Android dynamic theming is active (or forced via in-app settings), all pills seamlessly adopt the system's dynamic accent color.
+- **Lock Screen Content Privacy:** Mask sensitive message bodies and chat texts on lock screen pills when privacy protection is enabled.
+- **Status chip:** App-specific icon + headline (e.g. `💬 Alice`, `▶ Starboy`, `🧭 Turn Right`).
+- **Configuration:** whitelist filtering, sensitive body masking, system color palette synchronization.
+
 ## One UI 8 Setup Guide
 
 1. **Enable Developer Options:** Open `Settings > About phone`, tap `Build number` 7 times until Developer Options are enabled.
@@ -181,17 +192,17 @@ Release APKs are written to `app/build/outputs/apk/release/` with ABI split outp
 
 Release signing reads environment variables: `KEYSTORE_BASE64` (base64 of a `.jks`, decoded to a temp file), `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`. If absent, the build falls back to debug signing.
 
-## GitHub Actions & Signed Split-ABI Releases
+## GitHub Actions & Automated Releases
 
 | Workflow | Trigger | Purpose |
 | --- | --- | --- |
-| [Build](.github/workflows/build.yml) | push to `main`, pull requests to `main`, manual dispatch | Runs `assembleRelease`, uploads split-ABI release APKs (arm64-v8a, armeabi-v7a, x86_64, universal) |
+| [Build & Release](.github/workflows/build.yml) | push to `main`, pull requests to `main`, manual dispatch | Builds split-ABI release APKs, generates `SHA256SUMS.txt`, uploads build artifacts, and automatically creates/updates GitHub Releases |
 | [Tests](.github/workflows/test.yml) | push to `main`, pull requests to `main`, manual dispatch | Runs `testDebugUnitTest` (JVM unit tests), uploads test reports |
-| [Release](.github/workflows/release.yml) | push tags `v*`, manual dispatch | Builds signed split-ABI release APKs, generates `SHA256SUMS.txt`, publishes a GitHub Release |
+| [Tagged Release](.github/workflows/release.yml) | push tags `v*`, manual dispatch | Builds signed split-ABI release APKs, generates `SHA256SUMS.txt`, publishes a dedicated GitHub Release with attached APK artifacts |
 
-The release workflow decodes `KEYSTORE_BASE64`, exports signing environment variables to Gradle, runs `assembleRelease`, computes SHA256 checksums for all release APKs, and publishes the four split/universal APKs plus `SHA256SUMS.txt` via [softprops/action-gh-release@v2](https://github.com/softprops/action-gh-release).
+The release pipelines build release APKs, compute SHA256 checksums, and publish the four split/universal APKs plus `SHA256SUMS.txt` as GitHub Release assets via [softprops/action-gh-release@v2](https://github.com/softprops/action-gh-release).
 
-### Required GitHub Secrets
+### Required GitHub Secrets (Optional)
 
 | Secret | Description |
 | --- | --- |
@@ -200,16 +211,19 @@ The release workflow decodes `KEYSTORE_BASE64`, exports signing environment vari
 | `KEY_ALIAS` | Key alias |
 | `KEY_PASSWORD` | Key password |
 
+*Note: If signing secrets are omitted, the build gracefully falls back to debug signing so APK assets are always produced and published.*
+
 ## Project Structure
 
 ```text
 app/src/main/java/com/nowpulse/app/
   data/          # Room entities/DAOs, DataStore, EncryptedSharedPreferences, GitHub REST client
   notification/  # NowBarNotifier, NotificationCompat.ProgressStyle promoted notification builders
-  module/        # NowBarModuleEngine implementations (charging, github, sot, pomodoro, bluetooth, steps)
-  service/       # NowBarOrchestratorService (foreground) and related service components
+  module/        # NowBarModuleEngine implementations (charging, github, sot, pomodoro, bluetooth, steps, bridge)
+  service/       # NowBarOrchestratorService (foreground) and notification listener service
   ui/            # Jetpack Compose screens (Home/Setup/Logs), ViewModels, theme
   di/            # AppContainer manual dependency injection
+  util/          # AppIconColorExtractor, ThemePaletteHelper, ChargeMath, SotMath, StepMath, PomodoroLogic, Fmt
 ```
 
 Additional docs: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SETUP_ONEUI8.md](docs/SETUP_ONEUI8.md).
