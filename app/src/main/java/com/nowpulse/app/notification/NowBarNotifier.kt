@@ -119,23 +119,16 @@ class NowBarNotifier(private val context: Context) {
             state.accent
         }
 
-        val forceDark = currentPrefs.forceDarkPills
-        val darkSurfaceColor = 0xFF181A20L
-
         val builder = baseBuilder(channelIdFor(state.id))
             .setOngoing(state.ongoing)
             .setSilent(true)
             .setOnlyAlertOnce(true)
             .setCategory(category)
-            .setColor(if (forceDark) darkSurfaceColor.toInt() else accentColor.toInt())
+            .setColor(accentColor.toInt())
             .setContentTitle(state.headline)
             .setContentText(subtitleOf(state))
             .setSubText(subTextOf(state))
             .setDeleteIntent(deleteIntent(state.id))
-
-        if (forceDark) {
-            builder.setColorized(true)
-        }
 
         if (state.promoted) {
             builder.setRequestPromotedOngoing(true)
@@ -196,15 +189,12 @@ class NowBarNotifier(private val context: Context) {
                 .setSilent(true)
                 .setOnlyAlertOnce(true)
                 .setCategory(category)
-                .setColor(if (forceDark) darkSurfaceColor.toInt() else accentColor.toInt())
+                .setColor(accentColor.toInt())
                 .setContentTitle(state.headline)
                 .setContentText(publicSub)
                 .setSubText(subTextOf(state))
                 .setShortCriticalText(shortTextOf(state))
                 .setStyle(publicStyle)
-            if (forceDark) {
-                publicBuilder.setColorized(true)
-            }
             if (state.promoted) {
                 publicBuilder.setRequestPromotedOngoing(true)
                 publicBuilder.setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
@@ -430,9 +420,6 @@ class NowBarNotifier(private val context: Context) {
             state.accent
         }
 
-        val forceDark = currentPrefs.forceDarkPills
-        val darkSurfaceColor = 0xFF181A20L
-
         val appName = state.metrics.firstOrNull { it.label == "Source" }?.value ?: "Notification Relay"
         val effectivePackage = state.packageName ?: packageName
         val effectiveCategory = state.category ?: NotificationCompat.CATEGORY_MESSAGE
@@ -444,16 +431,12 @@ class NowBarNotifier(private val context: Context) {
             .setSilent(true)
             .setOnlyAlertOnce(true)
             .setCategory(effectiveCategory)
-            .setColor(if (forceDark) darkSurfaceColor.toInt() else accentColor.toInt())
+            .setColor(accentColor.toInt())
             .setContentTitle(state.headline)
             .setContentText(subtitleOf(state))
             .setSubText(appName)
             .setContentIntent(clickIntent)
             .setDeleteIntent(deleteIntent(state.id, bridgeKey))
-
-        if (forceDark) {
-            builder.setColorized(true)
-        }
 
         // Set the notification app's logo for both small icon and large icon
         val appIconCompat = state.appIcon?.let { icon ->
@@ -538,7 +521,7 @@ class NowBarNotifier(private val context: Context) {
                 .setSilent(true)
                 .setOnlyAlertOnce(true)
                 .setCategory(effectiveCategory)
-                .setColor(if (forceDark) darkSurfaceColor.toInt() else accentColor.toInt())
+                .setColor(accentColor.toInt())
                 .setContentTitle(state.headline)
                 .setContentText(publicSub)
                 .setSubText(appName)
@@ -546,10 +529,6 @@ class NowBarNotifier(private val context: Context) {
                 .setShortCriticalText(shortTextOf(state))
                 .setProgress(0, 0, false)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(publicSub))
-
-            if (forceDark) {
-                publicBuilder.setColorized(true)
-            }
 
             if (appIconCompat != null) {
                 publicBuilder.setSmallIcon(appIconCompat)

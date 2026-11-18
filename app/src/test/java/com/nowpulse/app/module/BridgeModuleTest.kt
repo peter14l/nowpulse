@@ -190,10 +190,4 @@ class BridgeModuleTest {
         val isLike = t.contains("like") || t == "❤️" || t == "👍"
         assertTrue(isLike)
     }
-
-    @Test
-    fun prefs_forceDarkPillsDefault() {
-        val prefs = com.nowpulse.app.data.prefs.Prefs()
-        assertTrue("Force dark pills should default to true for OLED dark mode lockscreen compatibility", prefs.forceDarkPills)
-    }
 }

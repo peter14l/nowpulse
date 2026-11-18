@@ -112,12 +112,6 @@ class NowPulseViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    fun setForceDarkPills(enabled: Boolean) {
-        viewModelScope.launch {
-            container.modulePreferences.setForceDarkPills(enabled)
-        }
-    }
-
     fun simulateInstagramPill() {
         (container.engines[ModuleId.BRIDGE] as? com.nowpulse.app.module.BridgeModuleEngine)?.simulateTestNotification(
             appName = "Instagram",

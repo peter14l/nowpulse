@@ -261,12 +261,6 @@ fun SetupScreen(vm: NowPulseViewModel) {
                         icon = Icons.Filled.Bolt,
                     )
                     SettingToggleRow(
-                        title = "Force Dark Pill Cards",
-                        subtitle = "Colorizes all live pills with an OLED dark background, overriding Samsung's lock screen wallpaper layer",
-                        checked = prefs.forceDarkPills,
-                        onCheckedChange = { vm.setForceDarkPills(it) },
-                    )
-                    SettingToggleRow(
                         title = "System Color Palette",
                         subtitle = "Force all pills to follow the system theme color palette instead of app icon / module colors",
                         checked = prefs.coloredThemePalette,
