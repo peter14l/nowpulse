@@ -336,6 +336,55 @@ fun SetupScreen(vm: NowPulseViewModel) {
             NowPulseCard(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
+                        "SUPPORT NOWPULSE",
+                        style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                        color = palette.textTertiary,
+                    )
+                    Text(
+                        "NowPulse is 100% free, open-source, and privacy-first with zero tracking. If you enjoy having live utilities on your Now Bar, consider supporting development via Ko-Fi or UPI!",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary,
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GhostPillButton(
+                            text = "Ko-Fi",
+                            modifier = Modifier.weight(1f),
+                            accent = palette.primary,
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse("https://ko-fi.com/peter20"))
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }
+                            },
+                        )
+                        GhostPillButton(
+                            text = "UPI (India)",
+                            modifier = Modifier.weight(1f),
+                            accent = palette.emerald,
+                            onClick = {
+                                val upiUri = Uri.parse("upi://pay?pa=9831060419@fam&pn=NowPulse&cu=INR")
+                                val upiIntent = Intent(Intent.ACTION_VIEW, upiUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                val launched = runCatching {
+                                    context.startActivity(upiIntent)
+                                    true
+                                }.getOrDefault(false)
+
+                                if (!launched) {
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    clipboard?.setPrimaryClip(ClipData.newPlainText("UPI ID", "9831060419@fam"))
+                                    Toast.makeText(context, "UPI ID copied: 9831060419@fam", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+
+            NowPulseCard(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
                         "BACKUP & RESTORE CONFIGURATION",
                         style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
                         color = palette.textTertiary,

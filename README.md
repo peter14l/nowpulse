@@ -7,6 +7,8 @@
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Build](https://img.shields.io/badge/Build-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)](.github/workflows/build.yml)
+[![Ko-Fi](https://img.shields.io/badge/Ko--Fi-Support-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/peter20)
+[![UPI](https://img.shields.io/badge/UPI-Donate-008080?logo=googlepay&logoColor=white)](upi://pay?pa=9831060419@fam&pn=NowPulse&cu=INR)
 
 ## Overview
 
@@ -227,6 +229,15 @@ app/src/main/java/com/nowpulse/app/
 ```
 
 Additional docs: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SETUP_ONEUI8.md](docs/SETUP_ONEUI8.md).
+
+## Support & Donations
+
+NowPulse is 100% free, open source, and privacy-first (no trackers, no ads, local-only processing). If NowPulse improves your daily Samsung Now Bar or One UI 8/9 experience and you'd like to back its development:
+
+- **Ko-Fi:** [https://ko-fi.com/peter20](https://ko-fi.com/peter20)
+- **UPI (India):** `9831060419@fam` ([Direct Pay Link](upi://pay?pa=9831060419@fam&pn=NowPulse&cu=INR))
+
+Every coffee and contribution helps keep maintenance and feature updates going!
 
 ## License
 
