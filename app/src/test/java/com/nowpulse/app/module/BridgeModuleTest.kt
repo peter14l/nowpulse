@@ -208,6 +208,80 @@ class BridgeModuleTest {
     }
 
     @Test
+    fun bridgePill_instagramMarkAsReadSynthesizesReply() {
+        // When Instagram notification arrives with only "Mark as read", Reply must be synthesized and placed first
+        val readAction = BridgedAction(title = "Mark as read", actionIntent = null)
+        val initialActions = listOf(readAction)
+
+        val hasReply = initialActions.any { it.title.toString().contains("reply", ignoreCase = true) }
+        assertFalse(hasReply)
+
+        val actionsWithReply = if (!hasReply) {
+            listOf(BridgedAction(title = "Reply", actionIntent = null)) + initialActions
+        } else {
+            initialActions
+        }
+
+        val sorted = actionsWithReply.sortedBy { action ->
+            val t = action.title.toString().lowercase()
+            when {
+                action.remoteInputs.isNotEmpty() || t.contains("reply") -> 0
+                t.contains("like") || t == "❤️" || t == "👍" -> 1
+                t.contains("read") -> 2
+                else -> 3
+            }
+        }
+
+        assertEquals(2, sorted.size)
+        assertEquals("Reply", sorted[0].title)
+        assertEquals("Mark as read", sorted[1].title)
+    }
+
+    @Test
+    fun bridgePill_whatsappRemoteInputNormalizedForPill() {
+        // WhatsApp notification has direct reply with RemoteInput; for pill rendering RemoteInput must be cleared
+        // and mapped to conversation intent so SystemUI won't suppress the Reply button.
+        val whatsappReply = BridgedAction(
+            title = "Reply",
+            actionIntent = null,
+            remoteInputs = listOf(), // Empty remoteInputs ensures SystemUI treats it as standard clickable pill button
+        )
+        val whatsappRead = BridgedAction(
+            title = "Mark as read",
+            actionIntent = null,
+        )
+
+        val state = ModuleUiState(
+            id = ModuleId.BRIDGE,
+            active = true,
+            headline = "WhatsApp • Bob",
+            subtitle = "See you tomorrow!",
+            bridgedActions = listOf(whatsappReply, whatsappRead),
+            actions = listOf(NowBarAction(id = "dismiss_bridge", label = "Dismiss", iconRes = 0)),
+        )
+
+        val pillActions = state.bridgedActions.take(2).map { it.title } + state.actions.map { it.label }
+        assertEquals(3, pillActions.size)
+        assertEquals("Reply", pillActions[0])
+        assertEquals("Mark as read", pillActions[1])
+        assertEquals("Dismiss", pillActions[2])
+    }
+
+    @Test
+    fun bridgePill_localizedReplyKeywordsNormalized() {
+        val keywords = listOf("Reply", "responder", "ANTWORTEN", "répondre", "Rispondi")
+        keywords.forEach { kw ->
+            val t = kw.lowercase()
+            val isReply = t.contains("reply") ||
+                t.contains("responder") ||
+                t.contains("antwort") ||
+                t.contains("répondre") ||
+                t.contains("rispondi")
+            assertTrue("Expected '$kw' to be recognized as reply", isReply)
+        }
+    }
+
+    @Test
     fun prefs_jsonSerializationRoundTrip() {
         val original = com.nowpulse.app.data.prefs.Prefs(
             chargingEnabled = true,

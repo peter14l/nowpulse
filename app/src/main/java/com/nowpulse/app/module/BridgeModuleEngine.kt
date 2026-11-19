@@ -2,6 +2,7 @@ package com.nowpulse.app.module
 
 import android.app.Notification
 import android.app.PendingIntent
+import android.content.Intent
 import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -171,21 +172,44 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         val notifId = generateNotifId(sbn.key)
 
         val rawActions = n.actions
+
+        // Fallback intent to open the app directly if notification has no contentIntent
+        val fallbackLaunchIntent = runCatching {
+            val pm = ctx.app.packageManager
+            val launchIntent = pm.getLaunchIntentForPackage(sbn.packageName)?.apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            }
+            launchIntent?.let {
+                PendingIntent.getActivity(
+                    ctx.app,
+                    (sbn.packageName.hashCode() and 0x7FFFFFFF) % 50000,
+                    it,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+            }
+        }.getOrNull()
+        val conversationIntent = n.contentIntent ?: fallbackLaunchIntent
+
         val parsedActions = rawActions?.mapNotNull { action ->
             if (action == null) return@mapNotNull null
 
             val rawTitle = action.title?.toString()?.trim().orEmpty()
             val hasRemoteInput = action.remoteInputs?.isNotEmpty() == true
             val isReply = hasRemoteInput ||
-                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && action.semanticAction == Notification.Action.SEMANTIC_ACTION_REPLY)
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && action.semanticAction == Notification.Action.SEMANTIC_ACTION_REPLY) ||
+                rawTitle.equals("reply", ignoreCase = true) ||
+                rawTitle.contains("reply", ignoreCase = true) ||
+                rawTitle.contains("responder", ignoreCase = true) ||
+                rawTitle.contains("antwort", ignoreCase = true) ||
+                rawTitle.contains("répondre", ignoreCase = true)
             val isLike = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && action.semanticAction == Notification.Action.SEMANTIC_ACTION_THUMBS_UP) ||
                 rawTitle.contains("like", ignoreCase = true) ||
                 rawTitle.contains("heart", ignoreCase = true) ||
                 rawTitle == "❤️" || rawTitle == "👍"
 
             val resolvedTitle = when {
-                rawTitle.isNotBlank() -> rawTitle
                 isReply -> "Reply"
+                rawTitle.isNotBlank() -> rawTitle
                 isLike -> "Like"
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && action.semanticAction == Notification.Action.SEMANTIC_ACTION_MARK_AS_READ -> "Mark as read"
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && action.semanticAction == Notification.Action.SEMANTIC_ACTION_DELETE -> "Delete"
@@ -193,17 +217,65 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
                 else -> if (sbn.packageName.contains("instagram", ignoreCase = true)) "Like" else "Action"
             }
 
+            // On notification pills, the Reply action must open the conversation directly rather than
+            // firing a headless RemoteInput background receiver that SystemUI suppresses from compact pills.
+            val effectiveIntent = if (isReply && conversationIntent != null) {
+                conversationIntent
+            } else {
+                action.actionIntent ?: conversationIntent
+            }
+
             BridgedAction(
                 title = resolvedTitle,
-                actionIntent = action.actionIntent,
+                actionIntent = effectiveIntent,
                 icon = null, // Using 0 / null prevents foreign package Resources$NotFoundException in SystemUI
                 iconRes = 0,
-                remoteInputs = action.remoteInputs?.toList() ?: emptyList(),
+                remoteInputs = emptyList(), // Drop RemoteInput so SystemUI renders Reply as a standard clickable pill button
             )
         } ?: emptyList()
 
-        // Prioritize Reply and Like actions so they never get displaced by secondary actions
-        val sortedActions = parsedActions.sortedBy { action ->
+        val isMessagingApp = n.category == Notification.CATEGORY_MESSAGE ||
+            n.category == Notification.CATEGORY_SOCIAL ||
+            extras.containsKey("android.messagingStyleUser") ||
+            extras.containsKey(Notification.EXTRA_CONVERSATION_TITLE) ||
+            sbn.packageName.contains("whatsapp", ignoreCase = true) ||
+            sbn.packageName.contains("instagram", ignoreCase = true) ||
+            sbn.packageName.contains("telegram", ignoreCase = true) ||
+            sbn.packageName.contains("signal", ignoreCase = true) ||
+            sbn.packageName.contains("discord", ignoreCase = true) ||
+            sbn.packageName.contains("slack", ignoreCase = true) ||
+            sbn.packageName.contains("messaging", ignoreCase = true) ||
+            sbn.packageName.contains("messenger", ignoreCase = true) ||
+            sbn.packageName.contains("orca", ignoreCase = true) ||
+            sbn.packageName.contains("snapchat", ignoreCase = true) ||
+            sbn.packageName.contains("viber", ignoreCase = true) ||
+            sbn.packageName.contains("skype", ignoreCase = true) ||
+            sbn.packageName.contains("line", ignoreCase = true) ||
+            sbn.packageName.contains("wechat", ignoreCase = true) ||
+            sbn.packageName.contains("teams", ignoreCase = true) ||
+            sbn.packageName.contains("sms", ignoreCase = true) ||
+            sbn.packageName.contains("mms", ignoreCase = true) ||
+            sbn.packageName.contains("chat", ignoreCase = true)
+
+        val hasReply = parsedActions.any { it.title.toString().contains("reply", ignoreCase = true) }
+        val actionsWithReply = if (!hasReply && isMessagingApp && conversationIntent != null) {
+            // Instagram DMs and certain message notifications don't expose a native Reply action in their status bar notification.
+            // Provide a synthesized Reply action mapped to the conversation intent so users can tap Reply and jump straight into the chat.
+            listOf(
+                BridgedAction(
+                    title = "Reply",
+                    actionIntent = conversationIntent,
+                    icon = null,
+                    iconRes = 0,
+                    remoteInputs = emptyList(),
+                )
+            ) + parsedActions
+        } else {
+            parsedActions
+        }
+
+        // Prioritize Reply and Like / Mark as read actions so they never get displaced by secondary actions
+        val sortedActions = actionsWithReply.sortedBy { action ->
             val t = action.title.toString().lowercase()
             when {
                 action.remoteInputs.isNotEmpty() || t.contains("reply") -> 0
@@ -213,31 +285,7 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
             }
         }
 
-        val hasReply = sortedActions.any { it.title.toString().contains("reply", ignoreCase = true) || it.remoteInputs.isNotEmpty() }
-        val isMessagingApp = n.category == Notification.CATEGORY_MESSAGE ||
-            sbn.packageName.contains("whatsapp", ignoreCase = true) ||
-            sbn.packageName.contains("instagram", ignoreCase = true) ||
-            sbn.packageName.contains("telegram", ignoreCase = true) ||
-            sbn.packageName.contains("signal", ignoreCase = true) ||
-            sbn.packageName.contains("discord", ignoreCase = true) ||
-            sbn.packageName.contains("slack", ignoreCase = true) ||
-            sbn.packageName.contains("messaging", ignoreCase = true)
-
-        val bridgedActions = if (!hasReply && isMessagingApp && n.contentIntent != null) {
-            // Instagram DMs and certain message notifications don't expose a native RemoteInput action in their status bar notification.
-            // Provide a synthesized Reply action mapped to the conversation intent so users can tap Reply and jump straight into the chat.
-            listOf(
-                BridgedAction(
-                    title = "Reply",
-                    actionIntent = n.contentIntent,
-                    icon = null,
-                    iconRes = 0,
-                    remoteInputs = emptyList(),
-                )
-            ) + sortedActions
-        } else {
-            sortedActions
-        }
+        val bridgedActions = sortedActions
 
         val now = System.currentTimeMillis()
         val burstKey = "${sbn.packageName}_${title}"
