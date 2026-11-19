@@ -484,22 +484,24 @@ class NowBarNotifier(private val context: Context) {
             val effectiveIntent = bridgedAction.actionIntent ?: clickIntent
 
             val actionBuilder = NotificationCompat.Action.Builder(
-                if (bridgedAction.iconRes != 0) bridgedAction.iconRes else 0,
+                if (bridgedAction.iconRes != 0) bridgedAction.iconRes else R.drawable.ic_stat_nowpulse,
                 bridgedAction.title,
                 effectiveIntent,
             )
-            // Actions on notification pills must have showsUserInterface = true so SystemUI
-            // renders them as visible, clickable buttons on the Now Bar and lock screen pills.
-            actionBuilder.setShowsUserInterface(true)
-            if (isReply && !hasRemoteInput) {
+            // Direct-reply configuration matching normal messaging notifications:
+            // If hasRemoteInput is true, showsUserInterface is false so SystemUI opens the inline direct-reply text box.
+            // If hasRemoteInput is false, showsUserInterface is true to launch the target UI.
+            actionBuilder.setShowsUserInterface(!hasRemoteInput)
+
+            if (isReply) {
                 actionBuilder.setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
             }
 
             bridgedAction.remoteInputs.forEach { ri ->
                 val compatRemoteInput = CoreRemoteInput.Builder(ri.resultKey)
-                    .setLabel(ri.label)
+                    .setLabel(ri.label ?: "Reply")
                     .setChoices(ri.choices)
-                    .setAllowFreeFormInput(ri.allowFreeFormInput)
+                    .setAllowFreeFormInput(true)
                     .addExtras(ri.extras)
                     .build()
                 actionBuilder.addRemoteInput(compatRemoteInput)

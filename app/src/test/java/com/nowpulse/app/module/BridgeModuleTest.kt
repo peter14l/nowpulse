@@ -238,13 +238,12 @@ class BridgeModuleTest {
     }
 
     @Test
-    fun bridgePill_whatsappRemoteInputNormalizedForPill() {
-        // WhatsApp notification has direct reply with RemoteInput; for pill rendering RemoteInput must be cleared
-        // and mapped to conversation intent so SystemUI won't suppress the Reply button.
+    fun bridgePill_whatsappRemoteInputPreservedForDirectReply() {
+        // WhatsApp notification has direct reply with RemoteInput; RemoteInput and actionIntent are preserved
+        // so inline Direct Reply works identically to normal messaging notifications.
         val whatsappReply = BridgedAction(
             title = "Reply",
             actionIntent = null,
-            remoteInputs = listOf(), // Empty remoteInputs ensures SystemUI treats it as standard clickable pill button
         )
         val whatsappRead = BridgedAction(
             title = "Mark as read",

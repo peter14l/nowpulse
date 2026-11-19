@@ -217,20 +217,16 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
                 else -> if (sbn.packageName.contains("instagram", ignoreCase = true)) "Like" else "Action"
             }
 
-            // On notification pills, the Reply action must open the conversation directly rather than
-            // firing a headless RemoteInput background receiver that SystemUI suppresses from compact pills.
-            val effectiveIntent = if (isReply && conversationIntent != null) {
-                conversationIntent
-            } else {
-                action.actionIntent ?: conversationIntent
-            }
+            // Preserve native direct-reply actionIntent and RemoteInputs so inline Direct Reply works
+            // identically to normal notifications. Fall back to conversationIntent if actionIntent is null.
+            val effectiveIntent = action.actionIntent ?: conversationIntent
 
             BridgedAction(
                 title = resolvedTitle,
                 actionIntent = effectiveIntent,
                 icon = null, // Using 0 / null prevents foreign package Resources$NotFoundException in SystemUI
                 iconRes = 0,
-                remoteInputs = emptyList(), // Drop RemoteInput so SystemUI renders Reply as a standard clickable pill button
+                remoteInputs = action.remoteInputs?.toList() ?: emptyList(),
             )
         } ?: emptyList()
 
@@ -257,17 +253,21 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
             sbn.packageName.contains("mms", ignoreCase = true) ||
             sbn.packageName.contains("chat", ignoreCase = true)
 
-        val hasReply = parsedActions.any { it.title.toString().contains("reply", ignoreCase = true) }
+        val hasReply = parsedActions.any { it.title.toString().contains("reply", ignoreCase = true) || it.remoteInputs.isNotEmpty() }
         val actionsWithReply = if (!hasReply && isMessagingApp && conversationIntent != null) {
-            // Instagram DMs and certain message notifications don't expose a native Reply action in their status bar notification.
-            // Provide a synthesized Reply action mapped to the conversation intent so users can tap Reply and jump straight into the chat.
+            // When an incoming message notification doesn't provide a native direct-reply action (e.g. certain Instagram notifications),
+            // synthesize a direct-reply action with RemoteInput so the user can type and send a reply directly from the notification.
+            val replyRemoteInput = android.app.RemoteInput.Builder("key_text_reply")
+                .setLabel("Reply")
+                .setAllowFreeFormInput(true)
+                .build()
             listOf(
                 BridgedAction(
                     title = "Reply",
                     actionIntent = conversationIntent,
                     icon = null,
                     iconRes = 0,
-                    remoteInputs = emptyList(),
+                    remoteInputs = listOf(replyRemoteInput),
                 )
             ) + parsedActions
         } else {
