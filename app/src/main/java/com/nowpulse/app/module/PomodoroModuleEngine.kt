@@ -32,6 +32,7 @@ class PomodoroModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine 
     @Volatile
     private var running = false
     private var ticker: Job? = null
+    private var prefsJob: Job? = null
 
     private var cfg = PomodoroConfig()
     private var phase = PomodoroPhase.FOCUS
@@ -47,7 +48,7 @@ class PomodoroModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine 
     override fun start() {
         if (running) return
         running = true
-        ctx.scope.launch {
+        prefsJob = ctx.scope.launch {
             ctx.prefs.data.collect { p ->
                 cfg = PomodoroConfig(
                     focusMin = p.pomodoroFocusMin.coerceAtLeast(1),
@@ -62,22 +63,17 @@ class PomodoroModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine 
                 }
             }
         }
-        ticker = ctx.scope.launch {
-            while (running) {
-                if (ticking && started) {
-                    remainingMs = maxOf(0L, phaseEndTimeMs - System.currentTimeMillis())
-                    if (remainingMs <= 0L) advancePhase(logCompletion = true)
-                }
-                emit()
-                delay(1_000L)
-            }
+        if (started && ticking) {
+            startTicker()
         }
         emit()
     }
 
     override fun stop() {
         running = false
-        ticker?.cancel()
+        stopTicker()
+        prefsJob?.cancel()
+        prefsJob = null
         ticking = false
         _state.value = _state.value.copy(active = false)
     }
@@ -88,12 +84,14 @@ class PomodoroModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine 
                 if (started && ticking) {
                     remainingMs = maxOf(0L, phaseEndTimeMs - System.currentTimeMillis())
                     ticking = false
+                    stopTicker()
                 }
             }
             NowPulseConst.BTN_RESUME -> {
                 started = true
                 ticking = true
                 phaseEndTimeMs = System.currentTimeMillis() + remainingMs
+                startTicker()
             }
             NowPulseConst.BTN_SKIP -> {
                 if (started) advancePhase(logCompletion = false)
@@ -101,6 +99,7 @@ class PomodoroModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine 
             NowPulseConst.BTN_RESET -> {
                 started = false
                 ticking = false
+                stopTicker()
                 phase = PomodoroPhase.FOCUS
                 completedInSet = 0
                 remainingMs = fullPhaseMs()
@@ -108,6 +107,23 @@ class PomodoroModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine 
             else -> Unit
         }
         emit()
+    }
+
+    private fun startTicker() {
+        stopTicker()
+        ticker = ctx.scope.launch {
+            while (running && ticking && started) {
+                remainingMs = maxOf(0L, phaseEndTimeMs - System.currentTimeMillis())
+                if (remainingMs <= 0L) advancePhase(logCompletion = true)
+                emit()
+                delay(1_000L)
+            }
+        }
+    }
+
+    private fun stopTicker() {
+        ticker?.cancel()
+        ticker = null
     }
 
     private fun advancePhase(logCompletion: Boolean) {

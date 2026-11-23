@@ -102,7 +102,7 @@ fun HomeScreen(vm: NowPulseViewModel, onOpenModule: (ModuleId) -> Unit) {
                     Spacer(Modifier.width(8.dp))
                     Surface(shape = RoundedCornerShape(50), color = palette.surface3) {
                         Text(
-                            "$activeCount / 6",
+                            "$activeCount / ${MODULE_ORDER.size}",
                             color = palette.primary,
                             style = NowPulseTextStyles.labelCaps,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),

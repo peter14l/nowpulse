@@ -45,8 +45,15 @@ class NowBarNotifier(private val context: Context) {
     @Volatile
     private var currentPrefs: Prefs = Prefs()
 
+    private val activeRenderedModules = java.util.concurrent.ConcurrentHashMap<ModuleId, Int>()
+    private val activeRenderedBridged = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
     fun updatePrefs(prefs: Prefs) {
-        currentPrefs = prefs
+        if (currentPrefs != prefs) {
+            currentPrefs = prefs
+            activeRenderedModules.clear()
+            activeRenderedBridged.clear()
+        }
     }
 
     fun ensureChannels() {
@@ -77,15 +84,40 @@ class NowBarNotifier(private val context: Context) {
     private fun moduleChannel(id: ModuleId, nameRes: Int, descRes: Int) =
         channel(channelIdFor(id), nameRes, descRes, NotificationManager.IMPORTANCE_DEFAULT)
 
+    private fun digestOf(state: ModuleUiState): Int {
+        var result = state.id.hashCode()
+        result = 31 * result + state.headline.hashCode()
+        result = 31 * result + state.chipText.hashCode()
+        result = 31 * result + state.subtitle.hashCode()
+        result = 31 * result + state.percent
+        result = 31 * result + state.accent.hashCode()
+        result = 31 * result + state.ongoing.hashCode()
+        result = 31 * result + state.promoted.hashCode()
+        result = 31 * result + state.indeterminate.hashCode()
+        result = 31 * result + state.hideSensitive.hashCode()
+        result = 31 * result + (state.publicSubtitle?.hashCode() ?: 0)
+        result = 31 * result + state.actions.hashCode()
+        result = 31 * result + state.segments.hashCode()
+        return result
+    }
+
     fun render(state: ModuleUiState) {
         if (!state.active) {
             dismiss(state.id)
             return
         }
+        val digest = digestOf(state)
+        if (activeRenderedModules[state.id] == digest) {
+            return
+        }
+        activeRenderedModules[state.id] = digest
         manager.notify(state.id.notifId, build(state))
     }
 
     fun dismiss(module: ModuleId) {
+        if (activeRenderedModules.remove(module) == null && module != ModuleId.TEST) {
+            return
+        }
         runCatching {
             // Un-promote and mark non-ongoing prior to cancel so One UI 8/9 cutout buffer drops the pill immediately
             val clearPill = baseBuilder(channelIdFor(module))
@@ -291,12 +323,20 @@ class NowBarNotifier(private val context: Context) {
             ModuleId.BRIDGE -> "🔔 "
             ModuleId.TEST -> "✨ "
         }
-        val raw = state.chipText.ifBlank { state.headline }
-        val trimmed = raw.substringBefore('•').trim()
-        val text = if (trimmed.startsWith(icon.trim()) || (state.id == ModuleId.BRIDGE && trimmed.isNotEmpty() && !trimmed[0].isLetterOrDigit())) {
-            trimmed
+        val raw = state.chipText.ifBlank { state.headline }.trim()
+        val cleaned = if (raw.contains('•')) {
+            val parts = raw.split('•').map { it.trim() }
+            val joined = parts.joinToString(" ")
+            if (joined.length <= 10) joined else parts.first()
         } else {
-            icon + trimmed
+            raw
+        }
+
+        val hasLeadingSymbol = cleaned.isNotEmpty() && !cleaned.first().isLetterOrDigit()
+        val text = if (hasLeadingSymbol || cleaned.startsWith(icon.trim())) {
+            cleaned
+        } else {
+            icon + cleaned
         }
         return text.take(12)
     }
@@ -369,6 +409,11 @@ class NowBarNotifier(private val context: Context) {
             dismissBridged(bridgeKey, notifId)
             return
         }
+        val digest = digestOf(state)
+        if (activeRenderedBridged[bridgeKey] == digest) {
+            return
+        }
+        activeRenderedBridged[bridgeKey] = digest
         manager.notify("bridge_$bridgeKey", notifId, buildBridged(bridgeKey, notifId, state, packageName))
     }
 
@@ -376,6 +421,9 @@ class NowBarNotifier(private val context: Context) {
      * Dismisses an individual bridged notification pill by its unique tag and id.
      */
     fun dismissBridged(bridgeKey: String, notifId: Int) {
+        if (activeRenderedBridged.remove(bridgeKey) == null) {
+            return
+        }
         runCatching {
             val clearPill = baseBuilder(channelIdFor(ModuleId.BRIDGE))
                 .setOngoing(false)

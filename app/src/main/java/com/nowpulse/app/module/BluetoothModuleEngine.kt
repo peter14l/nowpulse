@@ -92,7 +92,7 @@ class BluetoothModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
             addAction(ACTION_BATTERY_LEVEL)
         }
-        ContextCompat.registerReceiver(ctx.app, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(ctx.app, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
         checkConnectedDevices()
         ticker = ctx.scope.launch {
             while (running) {

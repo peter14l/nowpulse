@@ -46,6 +46,7 @@ class StepsModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
     private var lastDayKey: String = LocalDate.now().toString()
     private var pendingDbSteps = 0
 
+    private val samplesLock = Any()
     private val samples = ArrayList<Pair<Long, Int>>()
     private var cadence = 0
 
@@ -69,7 +70,7 @@ class StepsModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         if (hasActivityPermission()) {
             stepSensor = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
             stepSensor?.let {
-                sensorManager.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_UI)
+                sensorManager.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_NORMAL)
             }
         }
         ticker = ctx.scope.launch {
@@ -77,7 +78,7 @@ class StepsModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
                 if (stepSensor == null && hasActivityPermission()) {
                     stepSensor = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
                     stepSensor?.let {
-                        sensorManager.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_UI)
+                        sensorManager.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_NORMAL)
                     }
                 }
                 addSample(System.currentTimeMillis(), currentTotal)
@@ -103,7 +104,7 @@ class StepsModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         if (lastDayKey != today) {
             lastDayKey = today
             pendingDbSteps = 0
-            samples.clear()
+            synchronized(samplesLock) { samples.clear() }
         }
         if (!initialized) {
             initialized = true
@@ -117,18 +118,22 @@ class StepsModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
     }
 
     private fun addSample(timeMs: Long, total: Int) {
-        samples.add(timeMs to total)
-        val cutoff = timeMs - 60_000L
-        while (samples.size > 2 && samples[0].first < cutoff) samples.removeAt(0)
+        synchronized(samplesLock) {
+            samples.add(timeMs to total)
+            val cutoff = timeMs - 60_000L
+            while (samples.size > 2 && samples[0].first < cutoff) samples.removeAt(0)
+        }
     }
 
     private fun computeCadence(): Int {
-        if (samples.size < 2) return 0
-        val first = samples.first()
-        val last = samples.last()
-        val dtMin = (last.first - first.first) / 60_000.0
-        if (dtMin <= 0.0) return 0
-        return ((last.second - first.second) / dtMin).roundToInt().coerceAtLeast(0)
+        synchronized(samplesLock) {
+            if (samples.size < 2) return 0
+            val first = samples.first()
+            val last = samples.last()
+            val dtMin = (last.first - first.first) / 60_000.0
+            if (dtMin <= 0.0) return 0
+            return ((last.second - first.second) / dtMin).roundToInt().coerceAtLeast(0)
+        }
     }
 
     private fun emit() {

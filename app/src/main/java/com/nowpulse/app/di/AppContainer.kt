@@ -231,8 +231,15 @@ class AppContainer private constructor(context: Context) {
         return standardCount + bridgeCount
     }
 
+    @Volatile
+    private var lastActiveCount = -1
+
     private fun refreshServiceNotification() {
-        notifier.postServiceNotification(activeCount())
+        val count = activeCount()
+        if (count != lastActiveCount) {
+            lastActiveCount = count
+            notifier.postServiceNotification(count)
+        }
     }
 
     companion object {
