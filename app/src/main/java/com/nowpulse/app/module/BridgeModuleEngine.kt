@@ -217,16 +217,18 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
                 else -> if (sbn.packageName.contains("instagram", ignoreCase = true)) "Like" else "Action"
             }
 
-            // Preserve native direct-reply actionIntent and RemoteInputs so inline Direct Reply works
-            // identically to normal notifications. Fall back to conversationIntent if actionIntent is null.
-            val effectiveIntent = action.actionIntent ?: conversationIntent
+            // Preserve native direct-reply actionIntent and RemoteInputs only when the PendingIntent is mutable;
+            // Android 12+ throws IllegalArgumentException if a RemoteInput is attached to an immutable PendingIntent.
+            val nativeIntent = action.actionIntent
+            val canUseRemoteInput = hasRemoteInput && nativeIntent != null && !nativeIntent.isImmutable
+            val effectiveIntent = nativeIntent ?: conversationIntent
 
             BridgedAction(
                 title = resolvedTitle,
                 actionIntent = effectiveIntent,
                 icon = null, // Using 0 / null prevents foreign package Resources$NotFoundException in SystemUI
                 iconRes = 0,
-                remoteInputs = action.remoteInputs?.toList() ?: emptyList(),
+                remoteInputs = if (canUseRemoteInput) action.remoteInputs?.toList() ?: emptyList() else emptyList(),
             )
         } ?: emptyList()
 
@@ -255,19 +257,15 @@ class BridgeModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
 
         val hasReply = parsedActions.any { it.title.toString().contains("reply", ignoreCase = true) || it.remoteInputs.isNotEmpty() }
         val actionsWithReply = if (!hasReply && isMessagingApp && conversationIntent != null) {
-            // When an incoming message notification doesn't provide a native direct-reply action (e.g. certain Instagram notifications),
-            // synthesize a direct-reply action with RemoteInput so the user can type and send a reply directly from the notification.
-            val replyRemoteInput = android.app.RemoteInput.Builder("key_text_reply")
-                .setLabel("Reply")
-                .setAllowFreeFormInput(true)
-                .build()
+            // When an incoming message notification doesn't provide a native direct-reply action,
+            // synthesize a quick-open Reply button without RemoteInput (conversationIntent is immutable).
             listOf(
                 BridgedAction(
                     title = "Reply",
                     actionIntent = conversationIntent,
                     icon = null,
                     iconRes = 0,
-                    remoteInputs = listOf(replyRemoteInput),
+                    remoteInputs = emptyList(),
                 )
             ) + parsedActions
         } else {

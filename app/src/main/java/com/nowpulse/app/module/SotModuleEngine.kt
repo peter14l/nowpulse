@@ -41,6 +41,7 @@ class SotModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
     @Volatile
     private var running = false
     private var ticker: Job? = null
+    private var prefsJob: Job? = null
     private var cfg: Prefs = Prefs()
 
     private var accumulatedOnMs = 0L
@@ -62,7 +63,8 @@ class SotModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
         running = true
         sessionStartMs = System.currentTimeMillis()
         unpluggedAt = sessionStartMs
-        ctx.scope.launch { ctx.prefs.data.collect { cfg = it } }
+        prefsJob?.cancel()
+        prefsJob = ctx.scope.launch { ctx.prefs.data.collect { cfg = it } }
         ctx.scope.launch {
             accumulatedOnMs = ctx.db.sotDao().byDate(today())?.screenOnMs ?: 0L
             val pm = ctx.app.getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -82,6 +84,8 @@ class SotModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
     override fun stop() {
         running = false
         stopTicker()
+        prefsJob?.cancel()
+        prefsJob = null
         persist()
         screenOnStart = null
         _state.value = _state.value.copy(active = false)

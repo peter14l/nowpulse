@@ -87,6 +87,12 @@ class NowBarOrchestratorService : Service() {
         return battery.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0
     }
 
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        container.stopAll()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
     override fun onDestroy() {
         screenReceiver?.let { runCatching { unregisterReceiver(it) } }
         container.nowBarNotifier.stopServiceNotification()

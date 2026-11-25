@@ -414,7 +414,9 @@ class NowBarNotifier(private val context: Context) {
             return
         }
         activeRenderedBridged[bridgeKey] = digest
-        manager.notify("bridge_$bridgeKey", notifId, buildBridged(bridgeKey, notifId, state, packageName))
+        runCatching {
+            manager.notify("bridge_$bridgeKey", notifId, buildBridged(bridgeKey, notifId, state, packageName))
+        }
     }
 
     /**
@@ -527,9 +529,10 @@ class NowBarNotifier(private val context: Context) {
 
         // 1. Bridge native quick actions from the originating app (e.g. Reply, Like, Mark as read)
         val compatActions = state.bridgedActions.take(2).map { bridgedAction ->
-            val hasRemoteInput = bridgedAction.remoteInputs.isNotEmpty()
-            val isReply = bridgedAction.title.contains("reply", ignoreCase = true) || hasRemoteInput
             val effectiveIntent = bridgedAction.actionIntent ?: clickIntent
+            val canAttachRemoteInput = bridgedAction.remoteInputs.isNotEmpty() &&
+                !(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && effectiveIntent.isImmutable)
+            val isReply = bridgedAction.title.contains("reply", ignoreCase = true) || canAttachRemoteInput
 
             val actionBuilder = NotificationCompat.Action.Builder(
                 if (bridgedAction.iconRes != 0) bridgedAction.iconRes else R.drawable.ic_stat_nowpulse,
@@ -537,22 +540,23 @@ class NowBarNotifier(private val context: Context) {
                 effectiveIntent,
             )
             // Direct-reply configuration matching normal messaging notifications:
-            // If hasRemoteInput is true, showsUserInterface is false so SystemUI opens the inline direct-reply text box.
-            // If hasRemoteInput is false, showsUserInterface is true to launch the target UI.
-            actionBuilder.setShowsUserInterface(!hasRemoteInput)
+            // Only attach RemoteInput when effectiveIntent is mutable; otherwise NotificationManager throws IllegalArgumentException.
+            actionBuilder.setShowsUserInterface(!canAttachRemoteInput)
 
             if (isReply) {
                 actionBuilder.setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
             }
 
-            bridgedAction.remoteInputs.forEach { ri ->
-                val compatRemoteInput = CoreRemoteInput.Builder(ri.resultKey)
-                    .setLabel(ri.label ?: "Reply")
-                    .setChoices(ri.choices)
-                    .setAllowFreeFormInput(true)
-                    .addExtras(ri.extras)
-                    .build()
-                actionBuilder.addRemoteInput(compatRemoteInput)
+            if (canAttachRemoteInput) {
+                bridgedAction.remoteInputs.forEach { ri ->
+                    val compatRemoteInput = CoreRemoteInput.Builder(ri.resultKey)
+                        .setLabel(ri.label ?: "Reply")
+                        .setChoices(ri.choices)
+                        .setAllowFreeFormInput(true)
+                        .addExtras(ri.extras)
+                        .build()
+                    actionBuilder.addRemoteInput(compatRemoteInput)
+                }
             }
 
             actionBuilder.build()

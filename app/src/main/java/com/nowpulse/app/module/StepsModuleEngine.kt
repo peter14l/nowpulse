@@ -35,6 +35,7 @@ class StepsModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
     @Volatile
     private var running = false
     private var ticker: Job? = null
+    private var prefsJob: Job? = null
     private var goal = 10_000
 
     private val sensorManager = ctx.app.getSystemService(Context.SENSOR_SERVICE) as SensorManager
@@ -64,7 +65,8 @@ class StepsModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
     override fun start() {
         if (running) return
         running = true
-        ctx.scope.launch { ctx.prefs.data.collect { goal = it.stepsGoal.coerceAtLeast(100) } }
+        prefsJob?.cancel()
+        prefsJob = ctx.scope.launch { ctx.prefs.data.collect { goal = it.stepsGoal.coerceAtLeast(100) } }
         ctx.scope.launch { pendingDbSteps = ctx.db.stepDao().byDate(today())?.steps ?: 0 }
 
         if (hasActivityPermission()) {
@@ -94,6 +96,8 @@ class StepsModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
     override fun stop() {
         running = false
         ticker?.cancel()
+        prefsJob?.cancel()
+        prefsJob = null
         runCatching { sensorManager.unregisterListener(sensorListener) }
         persist()
         _state.value = _state.value.copy(active = false)

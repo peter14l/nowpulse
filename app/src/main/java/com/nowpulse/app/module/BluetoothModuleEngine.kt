@@ -36,6 +36,7 @@ class BluetoothModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine
     @Volatile
     private var running = false
     private var ticker: Job? = null
+    private var prefsJob: Job? = null
     private var cfg: Prefs = Prefs()
 
     private var connected = false
@@ -85,7 +86,8 @@ class BluetoothModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine
     override fun start() {
         if (running) return
         running = true
-        ctx.scope.launch { ctx.prefs.data.collect { cfg = it } }
+        prefsJob?.cancel()
+        prefsJob = ctx.scope.launch { ctx.prefs.data.collect { cfg = it } }
         val filter = IntentFilter().apply {
             addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
@@ -111,6 +113,8 @@ class BluetoothModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine
     override fun stop() {
         running = false
         ticker?.cancel()
+        prefsJob?.cancel()
+        prefsJob = null
         runCatching { ctx.app.unregisterReceiver(receiver) }
         connected = false
         _state.value = _state.value.copy(active = false)

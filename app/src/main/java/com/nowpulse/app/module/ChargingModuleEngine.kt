@@ -108,7 +108,9 @@ class ChargingModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine 
             stop()
             return
         }
-        val rawCurrent = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
+        val rawCurrent = runCatching {
+            bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
+        }.getOrDefault(0L)
         val milliAmps = ChargeMath.normalizeMilliAmps(rawCurrent.toDouble(), cfg.chargingUnitAuto)
         val volts = if (voltageMv > 0) voltageMv / 1000.0 else 0.0
         val watts = abs(ChargeMath.watts(voltageMv, milliAmps, invertSign = false))
@@ -137,8 +139,8 @@ class ChargingModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine 
         maybeAlert(temp, pct, target)
 
         val cycleCount = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            // Android 14+ (API 34+) BatteryManager.BATTERY_PROPERTY_CYCLE_COUNT
-            bm.getIntProperty(7)
+            // Android 14+ (API 34+) BatteryManager.BATTERY_PROPERTY_CYCLE_COUNT; may require BATTERY_STATS on some builds
+            runCatching { bm.getIntProperty(7) }.getOrDefault(-1)
         } else -1
 
         val chip = "${watts.roundToInt()}W  •  ${pct}%"

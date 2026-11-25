@@ -30,6 +30,7 @@ class GithubModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
     @Volatile
     private var running = false
     private var pollJob: Job? = null
+    private var prefsJob: Job? = null
     private var cfgActive = 15
     private var cfgIdle = 60
     private var lastRunActive = false
@@ -40,7 +41,8 @@ class GithubModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
     override fun start() {
         if (running) return
         running = true
-        ctx.scope.launch {
+        prefsJob?.cancel()
+        prefsJob = ctx.scope.launch {
             ctx.prefs.data.collect {
                 cfgActive = it.githubPollActiveSec
                 cfgIdle = it.githubPollIdleSec
@@ -52,6 +54,8 @@ class GithubModuleEngine(private val ctx: ModuleContext) : NowBarModuleEngine {
     override fun stop() {
         running = false
         pollJob?.cancel()
+        prefsJob?.cancel()
+        prefsJob = null
         _state.value = _state.value.copy(active = false)
     }
 
